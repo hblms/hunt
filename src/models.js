@@ -35,6 +35,9 @@ const PLATES = { plate: ['#26222a', '#ff6f1f', '#ff8433', '#ffa95c'], gold: ['#8
 const plateGeo = {}; for (const k in PLATES) { const c = PLATES[k]; plateGeo[k] = new Geo(2).vox((x, y, z) => { const r = Math.hypot(x, z); if (y === 0 && r <= 6.4) return r > 5 ? c[0] : c[1]; if (y === 1 && r <= 4.6) return c[2]; if (y === 2 && r <= 2.4) return c[3]; }, [-7, 7, 0, 2, -7, 7], .078).build(); }
 export function makePlate(kind = 'plate') { const g = new THREE.Group(), m = solid(plateGeo[kind]); g.add(m); g.spin = m; g.colors = [...PLATES[kind]]; return g; }
 
+const bullGeo = new Geo(3).vox((x, y, z) => { const r = Math.hypot(x, y); if (r > 7.4) return y < -6 && y > -30 && Math.abs(x) <= 0 && z === 0 ? '#74432a' : null; if (z === 1) return r < 2.3 ? '#ffe14a' : null; return r < 2.3 ? '#ffe14a' : r < 4.2 ? '#fffbe8' : r < 6 ? '#e5483a' : '#fffbe8'; }, [-8, 8, -30, 8, 0, 1], .078).build();
+/** A round tin target on a stick. */
+export function makeBull() { const g = new THREE.Group(); g.add(solid(bullGeo)); g.colors = ['#e5483a', '#fffbe8', '#ffe14a']; return g; }
 export const tree = (geo, at, size, blobs, H, cols) => geo.vox((x, y, z, R) => {
   for (const [cx, cy, cz, a, b] of blobs) if (ell(x, y, z, cx, cy, cz, a + (R() - .5) * .9, b, a)) return y < cy - b * .25 ? cols[0] : R() > .72 ? cols[2] : cols[1];
   const t = 2.4 + Math.max(0, 5 - y) * .35; if (y <= H && Math.abs(x) <= t && Math.abs(z) <= t) return R() > .7 ? '#5a3220' : '#74432a';

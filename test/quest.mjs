@@ -1,5 +1,5 @@
 import fs from 'node:fs'; import path from 'node:path'; import { open, wait, root } from './common.mjs';
-const inject = fs.readFileSync(path.join(root, 'node_modules/iwer/build/iwer.min.js'), 'utf8') + `;(()=>{const d=new IWER.XRDevice(IWER.metaQuest2);d.installRuntime({forceInstall:true});window.dev=d;d.position.set(.3,HEAD,.4);d.quaternion.set(0,Math.sin(.5),0,Math.cos(.5));})();`;
+const inject = fs.readFileSync(path.join(root, 'node_modules/iwer/build/iwer.min.js'), 'utf8') + `;(()=>{const d=new IWER.XRDevice(IWER.metaQuest2);d.installRuntime({forceInstall:true});window.dev=d;localStorage.setItem('hunt-lesson','1');d.position.set(.3,HEAD,.4);d.quaternion.set(0,Math.sin(.5),0,Math.cos(.5));})();`;
 const seated = process.argv.includes('seated'), url = process.argv.find((a) => a.startsWith('http'));
 const { page, errors, snap, close } = await open({ url, inject: inject.replace('HEAD', seated ? '1.15' : '1.62'), width: 1200, height: 1200 }); const N = seated ? 'seated' : 'quest';
 console.log('button:', await page.$eval('#go', (e) => e.textContent)); await page.click('#go'); await page.waitForFunction(() => hunt.renderer.xr.isPresenting, { timeout: 8000 }); await wait(1200);
