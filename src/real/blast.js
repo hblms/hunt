@@ -77,7 +77,7 @@ class Films {
     const m = new THREE.Mesh(b, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       vertexShader: 'attribute vec3 iP; attribute vec4 iD; varying vec2 vU; varying vec3 vK; varying float vF; void main(){ vec3 to=cameraPosition-iP; to.y=0.; to=normalize(to); vec3 w=iP+vec3(to.z,0.,-to.x)*position.x*iD.x+vec3(0.,position.y*iD.x,0.); vU=position.xy+.5; vK=iD.yzw; vF=1.-exp(-pow(distance(cameraPosition,iP)*.0037,2.)); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
       fragmentShader: `uniform sampler2D uB,uS; uniform vec3 uSun,uSky,uLow; varying vec2 vU; varying vec3 vK; varying float vF; ${FILM}
-        vec4 fr(float i, vec2 u){ if(vK.y<.5) return texture2D(uB,(vec2(mod(i,8.),floor(i/8.+.001))+u)*.125); return texture2D(uS,(vec2(mod(i,4.),floor(i/4.+.001))+u)*.125+vec2(vK.y<1.5?0.:.5,.5)); }
+        vec4 fr(float i, vec2 u){ if(vK.y<.5) return texture2D(uB,(vec2(mod(i,8.),floor(i/8.+.001))+u)*.125); return texture2D(uS,vec2((mod(i,4.)+u.x)*.125+(vK.y<1.5?0.:.5),(floor(i/4.+.001)+u.y)*.25)); }
         void main(){ float n=vK.y<.5?64.:16., f=clamp(vK.x,0.,.999)*(n-1.), i=floor(f); vec2 u=vec2(vK.z>0.?1.-vU.x:vU.x,1.-vU.y)*.96+.02; vec4 t=mix(fr(i,u),fr(min(i+1.,n-1.),u),f-i); if(t.a<.012) discard;
           vec3 alb=vK.y<.5?vec3(.16,.15,.14):vK.y<1.5?vec3(.52,.42,.29):vec3(.9,.93,.96); float g=t.g; vec3 c=alb*(uSun*t.r+uSky*t.b)*.3183+vec3(g*g*7.,pow(g,3.2)*3.4,pow(g,5.)*1.3); c=mix(film(c),uLow,vF*.8); gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
