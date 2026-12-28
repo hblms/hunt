@@ -72,7 +72,7 @@ function boot() {
     gun.position.copy(aim.pos); gun.quaternion.copy(aim.q); gun.translateZ(st.kick * .07); gun.rotateX(st.kick * st.kick * .2); gun.hinge.rotation.x = -open * .75; gun.flash.visible = st.flash > 0; gun.flash.rotation.z = now;
     cam.getWorldPosition(eye); cam.getWorldDirection(ef); game.eye.copy(eye); sound.listen(eye, ef); dot.visible = gun.visible && inVR; if (dot.visible) { dot.position.copy(aim.o).addScaledVector(aim.d, 11); dot.lookAt(eye); st.mark -= dt; const hot = st.mark > 0; dot.material.color.set(hot ? '#ff7a3a' : '#ffffff'); dot.scale.setScalar(hot ? 1.9 : 1); if (hot) dot.rotateZ(Math.PI / 4); }
     const empty = game.shells <= 0 && st.loading <= 0 && gun.visible; if (tip.vr !== inVR) { tip.vr = inVR; tip.draw((p) => p.text(inVR ? 'קנה למטה = טעינה' : 'לחיצה = טעינה', 125, 19, 28, '#ffe14a', { outline: '#16161c' })); } tip.mesh.visible = empty; if (empty) { tip.mesh.position.copy(gun.position).addScaledVector(aim.d, .3); tip.mesh.position.y += .1; tip.mesh.lookAt(eye); }
-    if (!paused) { world.update(now / 1000); for (let i = window.hunt?.speed || 1; i > 0; i--) game.update(dt); fx.update(dt, eye); } renderer.render(scene, cam);
+    if (!paused) { world.update(now / 1000, dt); sound.play(game.state === 'play' ? 1 : 0); for (let i = window.hunt?.speed || 1; i > 0; i--) game.update(dt); fx.update(dt, eye); } renderer.render(scene, cam);
   });
 
   // ---- the first page

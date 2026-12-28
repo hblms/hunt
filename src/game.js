@@ -5,7 +5,7 @@ import { TRAPS } from './world.js';
 
 const PER = 8, rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 export const LEVELS = [{ name: 'קל', speed: .72, spread: .05, need: -1, life: 1.3 }, { name: 'רגיל', speed: 1, spread: .026, need: 0, life: 1 }, { name: 'קשה', speed: 1.2, spread: .014, need: 0, life: .85 }];
-const SOUND = [['מלא', .8], ['חלש', .3], ['כבוי', 0]];
+const SOUND = [['מלא', .8, 1], ['בלי מוזיקה', .8, 0], ['חלש', .3, 1], ['כבוי', 0, 0]];
 export const need = (r, l = 1) => Math.min(8, (r < 3 ? 4 : r < 5 ? 5 : r < 8 ? 6 : 7) + LEVELS[l].need);
 export const waves = (r) => (r === 1 ? [1, 1, 1, 1, 2, 2] : r === 2 ? [1, 1, 2, 2, 2] : r < 6 ? [2, 2, 2, 2] : r < 9 ? [2, 3, 3] : [4, 4]);
 const W = '#ffffff', G = '#8fe14f', Y = '#ffe14a', DIM = '#50505e', O = '#ff7a3a';
@@ -15,7 +15,7 @@ const num = (n) => n.toLocaleString('en-US');
 
 export class Game {
   constructor({ scene, world, fx, sound }) {
-    Object.assign(this, { scene, world, fx, sound }); this.state = 'menu'; this.mode = 'ducks'; this.targets = []; this.jobs = []; this.shells = 2; this.score = 0; this.round = 1; this.results = []; this.vr = false; this.eye = new THREE.Vector3(0, 1.66, 0); this.time = 0; this.birds = 3; this.level = has('level') ? store.get('level') : 1; this.volume = store.get('volume'); sound.volume(SOUND[this.volume][1]);
+    Object.assign(this, { scene, world, fx, sound }); this.state = 'menu'; this.mode = 'ducks'; this.targets = []; this.jobs = []; this.shells = 2; this.score = 0; this.round = 1; this.results = []; this.vr = false; this.eye = new THREE.Vector3(0, 1.66, 0); this.time = 0; this.birds = 3; this.level = has('level') ? store.get('level') : 1; this.volume = store.get('volume'); sound.volume(...SOUND[this.volume].slice(1));
     const add = (b, p, ry = 0, rx = 0) => { b.position.set(...p); b.rotation.set(rx, ry, 0, 'YXZ'); scene.add(b); return b; };
     this.panel = add(new Board(400, 72, .0095), [-1.02, .98, -4.3], 0, -.2);
     this.title = add(new Board(300, 80, .0165, { posts: 0 }), [0, 3.3, -6.6]).draw((p) => { p.text('ציד בקוביות', 150, 28, 48, Y); p.text('לירות בשלט כדי להתחיל', 150, 64, 23, W); });
@@ -30,7 +30,7 @@ export class Game {
     const sm = new THREE.MeshBasicMaterial({ color: '#0c2a12', transparent: true, opacity: .34, depthWrite: false, fog: false }), sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2); this.shades = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(sg, sm); m.visible = false; m.position.y = .03; scene.add(m); return m; }); this.falling = [];
     this.menu();
   }
-  options() { const o = (b, a, v) => b.draw((p) => { p.text(a, 180, 23, 23, W, { align: 'right' }); p.text(v, 14, 23, 25, Y, { align: 'left' }); }); o(this.oLevel, 'רמה', LEVELS[this.level].name); o(this.oSound, 'צלילים', SOUND[this.volume][0]); }
+  options() { const o = (b, a, v) => b.draw((p) => { p.text(a, 180, 23, 23, W, { align: 'right' }); p.text(v, 14, 23, 25, Y, { align: 'left' }); }); o(this.oLevel, 'רמה', LEVELS[this.level].name); o(this.oSound, 'קול', SOUND[this.volume][0]); }
   key(m = this.mode) { return this.level === 1 ? m : `${m}-${this.level}`; }
   after(s, f) { this.jobs.push({ t: s, f }); }
   show(...b) { for (const x of [this.panel, this.title, this.bDucks, this.bPlates, this.help, this.best, this.big, this.bAgain, this.bMenu, this.oLevel, this.oSound]) { const on = b.includes(x); if (on && !x.visible) x.t = 0; x.visible = on; } }
@@ -42,12 +42,12 @@ export class Game {
     this.best.draw((p) => { p.text(`השיאים שלך: ${LEVELS[this.level].name}`, 95, 20, 20, Y); [['ברווזים', 'ducks', 58], ['צלחות', 'plates', 96]].forEach(([t, k, y]) => { p.text(t, 180, y, 22, G, { align: 'right' }); p.text(num(store.get(this.key(k))), 12, y, 24, W, { align: 'left', dir: 'ltr' }); }); });
   }
   guide() {
-    const L = this.vr ? [['ירי', 'ההדק'], ['טעינה', 'להטות את הקנה למטה'], ['ייצוב', 'לאחוז בקנה עם כפתור הצד'], ['תפריט', 'כפתור B או Y']] : [['ירי', 'לחיצה'], ['טעינה', 'לחיצה כשהרובה ריק'], ['תפריט', 'מקש Esc']];
-    this.help.draw((p) => { p.text('איך משחקים', 160, 22, 30, Y); L.forEach(([a, b], i) => { p.text(a, 310, 64 + i * 36, 22, G, { align: 'right' }); p.text(b, 238, 64 + i * 36, 21, W, { align: 'right' }); }); });
+    const L = this.vr ? [['ירי', 'ההדק'], ['טעינה', 'להטות את הקנה למטה'], ['ייצוב', 'לאחוז בקנה עם כפתור הצד'], ['זווית', 'הסטיק למעלה או למטה'], ['תפריט', 'כפתור B או Y']] : [['ירי', 'לחיצה'], ['טעינה', 'לחיצה כשהרובה ריק'], ['תפריט', 'מקש Esc']];
+    this.help.draw((p) => { p.text('איך משחקים', 160, 22, 30, Y); L.forEach(([a, b], i) => { const y = (this.vr ? 56 : 70) + i * (this.vr ? 29 : 38); p.text(a, 310, y, 22, G, { align: 'right' }); p.text(b, 238, y, 21, W, { align: 'right' }); }); });
   }
   start(mode) { this.clear(); this.mode = mode; this.world.theme(mode); this.score = 0; this.round = 1; this.shells = 2; this.streak = 0; this.newRound(); }
   newRound() {
-    this.state = 'play'; this.results = []; this.gold = this.round > 1 ? 1 : 0; this.queue = waves(this.round); this.show(this.panel, this.big); this.drawPanel(); this.sound.begin();
+    this.state = 'play'; this.results = []; this.gold = this.round > 1 ? 1 : 0; this.queue = waves(this.round); this.show(this.panel, this.big); this.drawPanel(); this.sound.begin(); this.world.hour(this.round);
     this.big.draw((p) => { p.text(`סיבוב ${this.round}`, 160, 56, 62, Y); p.text(`צריך לפגוע ב-${need(this.round, this.level)} מתוך ${PER}`, 160, 114, 26, W); });
     this.after(2.1, () => { this.big.visible = false; }); this.after(2.6, () => this.wave());
   }
@@ -74,7 +74,7 @@ export class Game {
   endRound() {
     const n = this.results.filter(Boolean).length, ok = n >= need(this.round, this.level), all = n === PER; this.show(this.panel, this.big);
     if (ok) {
-      if (all) this.score += 1000; this.drawPanel(); this.sound[all ? 'perfect' : 'good'](); this.big.draw((p) => { p.text(all ? 'מושלם!' : 'כל הכבוד!', 160, 52, 56, all ? Y : G); p.text(all ? 'בונוס 1,000 נקודות' : `${n} פגיעות מתוך ${PER}`, 160, 112, 28, W); }); if (all) this.fx.burst(new THREE.Vector3(0, 4.4, -6.2), [Y, O, G, '#6fb8ff'], 90, 5, { life: 1.8, size: .15 });
+      if (all) this.score += 1000; this.drawPanel(); this.sound[all ? 'perfect' : 'good'](); this.big.draw((p) => { p.text(all ? 'מושלם!' : 'כל הכבוד!', 160, 52, 56, all ? Y : G); p.text(all ? 'בונוס 1,000 נקודות' : `${n} פגיעות מתוך ${PER}`, 160, 112, 28, W); }); if (all) { this.fx.burst(new THREE.Vector3(0, 4.4, -6.2), [Y, O, G, '#6fb8ff'], 90, 5, { life: 1.8, size: .15 }); this.after(.4, () => { this.beaverT = 0; this.sound.cheer(this.beaver.position); }); }
       this.after(3, () => { this.round++; this.newRound(); }); return;
     }
     const old = store.get(this.key()), rec = this.score > old; if (rec) store.set(this.key(), this.score); this.state = 'over'; this.sound.over(); this.shells = 2;
@@ -93,7 +93,7 @@ export class Game {
   /** One shot. Returns what it met, so the controller can answer. */
   shoot(o, d) {
     if (this.state !== 'play') {
-      for (const [x, f] of [[this.oLevel, () => { this.level = (this.level + 1) % 3; store.set('level', this.level); this.scores(); }], [this.oSound, () => { this.volume = (this.volume + 1) % 3; store.set('volume', this.volume); this.sound.volume(SOUND[this.volume][1]); }]]) { const h = x.hit(o, d, .1); if (h > 0) { f(); this.options(); x.t = .4; this.fx.burst(o.clone().addScaledVector(d, h), ['#f7f3e3', Y], 12, 2, { life: .5, size: .08 }); this.sound.streak(); return true; } }
+      for (const [x, f] of [[this.oLevel, () => { this.level = (this.level + 1) % 3; store.set('level', this.level); this.scores(); }], [this.oSound, () => { this.volume = (this.volume + 1) % SOUND.length; store.set('volume', this.volume); this.sound.volume(...SOUND[this.volume].slice(1)); }]]) { const h = x.hit(o, d, .1); if (h > 0) { f(); this.options(); x.t = .4; this.fx.burst(o.clone().addScaledVector(d, h), ['#f7f3e3', Y], 12, 2, { life: .5, size: .08 }); this.sound.streak(); return true; } }
       let b = null, t = 1e9; for (const x of [this.bDucks, this.bPlates, this.bAgain, this.bMenu]) { const h = x.hit(o, d, .25); if (h > 0 && h < t) { t = h; b = x; } } if (!b) return false;
       const p = o.clone().addScaledVector(d, t); this.fx.burst(p, ['#f7f3e3', '#74432a', Y], 34, 3.4, { life: .8 }); this.sound.smash(p); this.show(); this.jobs = []; this.state = 'wait'; this.after(.45, () => (b === this.bDucks ? this.start('ducks') : b === this.bPlates ? this.start('plates') : b === this.bAgain ? this.start(this.mode) : this.menu())); return true;
     }
