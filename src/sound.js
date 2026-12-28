@@ -12,6 +12,15 @@ export class Sound {
   tone(type, f0, f1, dur, vol, { p, when = 0, a = .005, lp } = {}) { if (!this.ctx) return; const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.env(t, vol, a, dur); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); let n = o; if (lp) { const b = this.ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = lp; b.Q.value = 1.4; o.connect(b); n = b; } n.connect(g); g.connect(this.at(p)); o.start(t); o.stop(t + dur + a + .05); }
   hiss(f0, f1, dur, vol, { p, when = 0, type = 'lowpass', q = .7 } = {}) { if (!this.ctx) return; const t = this.ctx.currentTime + when, s = this.ctx.createBufferSource(), b = this.ctx.createBiquadFilter(), g = this.env(t, vol, .003, dur); s.buffer = this.noise; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur); s.connect(b); b.connect(g); g.connect(this.at(p)); s.start(t, Math.random() * .5); s.stop(t + dur + .1); }
   shot() { this.hiss(5200, 260, .42, .62); this.tone('sine', 170, 38, .26, .62); this.hiss(2400, 1400, .7, .09, { when: .1 }); }
+  rat() { this.hiss(4200, 420, .085, .3); this.tone('square', 165, 62, .06, .17); }
+  cannon() { this.hiss(3000, 160, .5, .6); this.tone('sine', 120, 34, .34, .7); }
+  boom(p, k = 1) { this.hiss(1900, 90, .75 * k, 2.6 * k, { p }); this.tone('sine', 105, 30, .5 * k, 2 * k, { p }); }
+  tink(p) { this.tone('triangle', 1900 + Math.random() * 900, 1300, .045, .5, { p }); }
+  steam() { this.hiss(6500, 3800, .9, .2, { type: 'highpass' }); this.tone('square', 660, 330, .18, .1); }
+  zip(p) { this.hiss(2600, 700, .16, .5, { p, type: 'bandpass' }); }
+  whoosh(p) { this.hiss(420, 1500, 1.1, 1.3, { p, type: 'bandpass' }); }
+  chop(p) { this.hiss(420, 160, .07, .9, { p }); }
+  hurt() { this.hiss(700, 90, .3, .5); this.tone('sine', 88, 38, .24, .5); }
   empty() { this.tone('square', 900, 500, .03, .16); }
   open() { this.tone('square', 520, 300, .035, .18); this.hiss(3000, 1800, .05, .16); }
   close() { this.tone('square', 300, 620, .04, .2); this.hiss(4200, 2200, .06, .22, { when: .02 }); }

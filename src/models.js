@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Geo, solid } from './vox.js';
 
-const ell = (x, y, z, cx, cy, cz, a, b, c) => ((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 + ((z - cz) / c) ** 2 <= 1;
+export const ell = (x, y, z, cx, cy, cz, a, b, c) => ((x - cx) / a) ** 2 + ((y - cy) / b) ** 2 + ((z - cz) / c) ** 2 <= 1;
 export const DUCKS = [
   { head: '#1f8f5a', chest: '#8a4b2d', back: '#5b4a44', wing: '#3667c9' },
   { head: '#7a3fa0', chest: '#d9b04a', back: '#3d3a52', wing: '#e2574c' },

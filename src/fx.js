@@ -4,7 +4,7 @@ import { Pix } from './pixel.js';
 const N = 420;
 export class Fx {
   constructor(scene) {
-    this.scene = scene; this.m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false }), N); this.m.frustumCulled = false; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.m);
+    this.scene = scene; this.floor = .06; this.m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false }), N); this.m.frustumCulled = false; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.m);
     this.P = Array.from({ length: N }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Vector3(), s: 0, g: 0 })); this.n = 0; this.o = new THREE.Object3D(); this.c = new THREE.Color(); this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.pop = []; this.pool = { ltr: [], rtl: [] }; for (const [k, w, n] of [['ltr', 150, 6], ['rtl', 330, 2]]) for (let i = 0; i < n; i++) { const m = new Pix(w, 34, .034); m.mesh.visible = false; m.mesh.renderOrder = 5; scene.add(m.mesh); this.pool[k].push(m); }
     for (let i = 0; i < N; i++) { this.m.setMatrixAt(i, this.zero); this.m.setColorAt(i, this.c.set('#fff')); }
   }
@@ -15,7 +15,7 @@ export class Fx {
     m.mesh.visible = true; m.mesh.position.copy(p); m.mesh.scale.setScalar(size); this.pop.push({ m: m.mesh, t: 0 });
   }
   update(dt, eye) {
-    for (let i = 0; i < N; i++) { const q = this.P[i]; if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { this.m.setMatrixAt(i, this.zero); continue; } q.v.y -= q.g * dt; q.v.multiplyScalar(1 - dt * .9); q.p.addScaledVector(q.v, dt); if (q.p.y < .06) { q.p.y = .06; q.v.set(q.v.x * .4, 0, q.v.z * .4); } this.o.position.copy(q.p); this.o.rotation.set(q.r.x + q.life * 5, q.r.y + q.life * 3, q.r.z); this.o.scale.setScalar(q.s * Math.min(1, q.life / q.max * 2.5)); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); }
+    for (let i = 0; i < N; i++) { const q = this.P[i]; if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { this.m.setMatrixAt(i, this.zero); continue; } q.v.y -= q.g * dt; q.v.multiplyScalar(1 - dt * .9); q.p.addScaledVector(q.v, dt); if (q.p.y < this.floor) { q.p.y = this.floor; q.v.set(q.v.x * .4, 0, q.v.z * .4); } this.o.position.copy(q.p); this.o.rotation.set(q.r.x + q.life * 5, q.r.y + q.life * 3, q.r.z); this.o.scale.setScalar(q.s * Math.min(1, q.life / q.max * 2.5)); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); }
     this.m.instanceMatrix.needsUpdate = true;
     for (let i = this.pop.length - 1; i >= 0; i--) { const q = this.pop[i]; q.t += dt; q.m.position.y += dt * .9; q.m.lookAt(eye); if (q.t > 1.15) { q.m.visible = false; this.pop.splice(i, 1); } }
   }

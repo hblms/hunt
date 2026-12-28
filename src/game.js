@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { Board, DUCK, PLATE, CLOCK, SHELL, CROSS } from './pixel.js';
+import { Board, DUCK, PLATE, CLOCK, TANK, SHELL, CROSS } from './pixel.js';
 import { makeDuck, makePlate, makeBeaver, makeButterfly, makeBull } from './models.js';
 import { TRAPS } from './world.js';
+import { Beach } from './beach.js';
 
 const PER = 8, rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 export const LEVELS = [{ name: 'קל', speed: .72, spread: .05, need: -1, life: 1.3 }, { name: 'רגיל', speed: 1, spread: .026, need: 0, life: 1 }, { name: 'קשה', speed: 1.2, spread: .014, need: 0, life: .85 }];
@@ -20,18 +21,22 @@ export class Game {
     const add = (b, p, ry = 0, rx = 0) => { b.position.set(...p); b.rotation.set(rx, ry, 0, 'YXZ'); scene.add(b); return b; };
     this.panel = add(new Board(400, 72, .0095), [-1.02, .98, -4.3], 0, -.2);
     this.title = add(new Board(300, 80, .0165, { posts: 0 }), [0, 3.3, -6.6]).draw((p) => { p.text('ציד בקוביות', 150, 28, 48, Y); p.text('יורים במשחק שרוצים', 150, 64, 23, W); });
-    this.bDucks = add(new Board(150, 74, .0137), [2.24, 1.62, -6.3]).draw((p) => { p.text('ברווזים', 75, 21, 30, G); p.icon(DUCK, 58, 42, O, 3); });
-    this.bPlates = add(new Board(150, 74, .0137), [0, 1.62, -6.3]).draw((p) => { p.text('צלחות', 75, 21, 30, G); p.icon(PLATE, 58, 44, O, 3); });
-    this.bMix = add(new Board(150, 74, .0137), [-2.24, 1.62, -6.3]).draw((p) => { p.text('דקה אחת', 75, 21, 30, G); p.icon(CLOCK, 58, 41, O, 3); });
+    this.bDucks = add(new Board(150, 74, .0116), [2.85, 1.62, -6.3]).draw((p) => { p.text('ברווזים', 75, 21, 30, G); p.icon(DUCK, 58, 42, O, 3); });
+    this.bPlates = add(new Board(150, 74, .0116), [.95, 1.62, -6.3]).draw((p) => { p.text('צלחות', 75, 21, 30, G); p.icon(PLATE, 58, 44, O, 3); });
+    this.bMix = add(new Board(150, 74, .0116), [-.95, 1.62, -6.3]).draw((p) => { p.text('דקה אחת', 75, 21, 30, G); p.icon(CLOCK, 58, 41, O, 3); });
+    this.bBeach = add(new Board(150, 74, .0116), [-2.85, 1.62, -6.3]).draw((p) => { p.text('הגנת החוף', 75, 21, 28, G); p.icon(TANK, 58, 44, O, 3); });
     this.help = add(new Board(320, 222, .0088), [4.55, 1.8, -4.7], -.7); this.best = add(new Board(190, 130, .0112), [-4.45, 1.75, -4.7], .7);
     this.big = add(new Board(320, 150, .0155, { posts: 0 }), [0, 3.1, -6.4]);
     this.bAgain = add(new Board(150, 50, .0155), [1.4, 1.42, -6.1]).draw((p) => p.text('עוד פעם', 75, 25, 28, G)); this.bMenu = add(new Board(150, 50, .0155), [-1.4, 1.42, -6.1]).draw((p) => p.text('תפריט', 75, 25, 28, Y));
-    this.bSkip = add(new Board(120, 44, .0125), [3.5, 1.15, -5.4], -.5).draw((p) => p.text('דילוג', 60, 22, 26, Y)); const opt = (x) => add(new Board(172, 46, .0085, { posts: .5 }), [x, .86, -4.1], 0, -.2); this.oLevel = opt(1.62); this.oPlayers = opt(0); this.oSound = opt(-1.62); this.bNext = add(new Board(190, 50, .0155), [0, 1.42, -6.1]).draw((p) => p.text('מתחילים!', 95, 25, 30, G)); this.options(); this.boards = [this.panel, this.title, this.bDucks, this.bPlates, this.help, this.best, this.big, this.bAgain, this.bMenu, this.oLevel, this.oSound, this.oPlayers, this.bNext, this.bSkip, this.bMix];
+    this.bSkip = add(new Board(120, 44, .0125), [3.5, 1.15, -5.4], -.5).draw((p) => p.text('דילוג', 60, 22, 26, Y)); const opt = (x) => add(new Board(172, 46, .0085, { posts: .5 }), [x, .86, -4.1], 0, -.2); this.oLevel = opt(1.62); this.oPlayers = opt(0); this.oSound = opt(-1.62); this.bNext = add(new Board(190, 50, .0155), [0, 1.42, -6.1]).draw((p) => p.text('מתחילים!', 95, 25, 30, G)); this.options(); this.boards = [this.panel, this.title, this.bDucks, this.bPlates, this.help, this.best, this.big, this.bAgain, this.bMenu, this.oLevel, this.oSound, this.oPlayers, this.bNext, this.bSkip, this.bMix, this.bBeach];
     this.beaver = makeBeaver(); this.beaver.position.set(3.7, -2, -8.4); this.beaver.rotation.y = -.4; scene.add(this.beaver); this.beaverT = -1; this.no = new Board(118, 32, .019, { posts: .5 }).draw((p) => p.text('לא לירות!', 59, 16, 25, '#ff5a43')); this.no.position.set(0, 2.2, 0); this.beaver.add(this.no);
     this.flies = [0, 1, 2, 3].map((i) => { const m = makeButterfly(i); scene.add(m); return { m, s: rnd(0, 50), r: 1.5 + i * .45, a: [-1.05, -.75, .75, 1.05][i] }; });
     const sm = new THREE.MeshBasicMaterial({ color: '#0c2a12', transparent: true, opacity: .34, depthWrite: false, fog: false }), sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2); this.shades = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(sg, sm); m.visible = false; m.position.y = .03; scene.add(m); return m; }); this.falling = [];
-    this.menu();
+    this.beach = new Beach(this); this.menu();
   }
+  /** Moves the player to another place. */
+  go(n) { const sea = n === 'beach'; this.world.theme(n); for (const f of this.flies) f.m.visible = !sea; this.fx.floor = sea ? -2.55 : .06; this.beach.visible(sea); }
+  team() { return TEAM[this.cup.who]; }
   options() { const o = (b, a, v) => b.draw((p) => { p.text(a, 162, 23, 22, W, { align: 'right' }); p.text(v, 10, 23, v.length > 7 ? 20 : 24, Y, { align: 'left' }); }); o(this.oPlayers, 'משתתפים', String(this.players)); o(this.oLevel, 'רמה', LEVELS[this.level].name); o(this.oSound, 'קול', SOUND[this.volume][0]); }
   key(m = this.mode) { return this.level === 1 ? m : `${m}-${this.level}`; }
   /** Draws on the big board and remembers it, so a pause can put it back. */
@@ -45,23 +50,23 @@ export class Game {
   }
   /** How far away is whatever the gun points at? The aiming mark sits there, so both eyes agree about it. */
   depth(o, d) {
-    let t = 13; for (const b of this.boards) { const h = b.hit(o, d, .05); if (h > 0 && h < t) t = h; } const v = this._v ||= new THREE.Vector3(); for (const q of this.targets) { v.copy(q.p).sub(o); const l = v.length(); if (l < t && v.angleTo(d) < Math.atan(q.r / l) + .02) t = l; } return Math.max(1.5, t);
+    if (this.mode === 'beach' && this.state === 'play') return Math.max(3, this.beach.far); let t = 13; for (const b of this.boards) { const h = b.hit(o, d, .05); if (h > 0 && h < t) t = h; } const v = this._v ||= new THREE.Vector3(); for (const q of this.targets) { v.copy(q.p).sub(o); const l = v.length(); if (l < t && v.angleTo(d) < Math.atan(q.r / l) + .02) t = l; } return Math.max(1.5, t);
   }
   after(s, f) { this.jobs.push({ t: s, f }); }
   show(...b) { for (const x of this.boards) { const on = b.includes(x); if (on && !x.visible) x.t = 0; x.visible = on; } }
-  clear() { this.hold = 0; for (const t of [...this.targets, ...this.falling]) this.scene.remove(t.m); this.targets = []; this.falling = []; this.jobs = []; this.beaverT = -1; this.beaver.position.set(3.7, -2, -8.4); this.no.visible = false; }
+  clear() { this.hold = 0; this.beach.clear(); for (const t of [...this.targets, ...this.falling]) this.scene.remove(t.m); this.targets = []; this.falling = []; this.jobs = []; this.beaverT = -1; this.beaver.position.set(3.7, -2, -8.4); this.no.visible = false; }
   menu() {
-    this.clear(); this.cup = null; this.state = 'menu'; this.world.theme('ducks'); this.shells = 2; this.show(this.title, this.bDucks, this.bPlates, this.bMix, this.help, this.best, this.oLevel, this.oPlayers, this.oSound); this.scores(); this.guide();
+    this.clear(); this.cup = null; this.state = 'menu'; this.go('ducks'); this.mode = this.mode === 'beach' ? 'ducks' : this.mode; this.shells = 2; this.show(this.title, this.bDucks, this.bPlates, this.bMix, this.bBeach, this.help, this.best, this.oLevel, this.oPlayers, this.oSound); this.scores(); this.guide();
   }
   scores() {
-    this.best.draw((p) => { p.text(`השיאים שלך: ${LEVELS[this.level].name}`, 95, 20, 20, Y); [['ברווזים', 'ducks', 50], ['צלחות', 'plates', 80], ['דקה אחת', 'mix', 110]].forEach(([t, k, y]) => { p.text(t, 180, y, 22, G, { align: 'right' }); p.text(num(store.get(this.key(k))), 12, y, 24, W, { align: 'left', dir: 'ltr' }); }); });
+    this.best.draw((p) => { p.text(`השיאים שלך: ${LEVELS[this.level].name}`, 95, 20, 20, Y); [['ברווזים', 'ducks', 45], ['צלחות', 'plates', 68], ['דקה אחת', 'mix', 91], ['הגנת החוף', 'beach', 114]].forEach(([t, k, y]) => { p.text(t, 182, y, 20, G, { align: 'right' }); p.text(num(store.get(this.key(k))), 9, y, 21, W, { align: 'left', dir: 'ltr' }); }); });
   }
   guide() {
     const L = this.vr ? [['ירי', 'ההדק'], ['טעינה', 'להטות את הקנה למטה'], ['ייצוב', 'לאחוז בקנה עם כפתור הצד'], ['זווית', 'הסטיק למעלה או למטה'], ['איפוס', 'לחיצה על הסטיק'], ['תפריט', 'כפתור B או Y']] : [['ירי', 'לחיצה'], ['טעינה', 'לחיצה כשהרובה ריק'], ['תפריט', 'מקש Esc']];
     this.help.draw((p) => { p.text('איך משחקים', 160, 22, 30, Y); L.forEach(([a, b], i) => { const y = (this.vr ? 54 : 70) + i * (this.vr ? 25 : 38); p.text(a, 310, y, 22, G, { align: 'right' }); p.text(b, 238, y, 21, W, { align: 'right' }); }); p.rect(20, 193, 280, 2, DIM); p.text('ירייה כאן = אימון קצר', 160, 207, 21, O); });
   }
   // ---- the first lesson
-  lesson() { this.clear(); this.cup = null; this.state = 'lesson'; this.world.theme('ducks'); this.shells = 2; this.streak = 0; this.round = 1; this.show(this.big, this.bSkip); this.steps = this.vr ? ['shoot', 'load', 'hold', 'plate', 'done'] : ['shoot', 'load', 'plate', 'done']; this.after(.6, () => this.step()); }
+  lesson() { this.clear(); this.cup = null; this.state = 'lesson'; this.go('ducks'); this.shells = 2; this.streak = 0; this.round = 1; this.show(this.big, this.bSkip); this.steps = this.vr ? ['shoot', 'load', 'hold', 'plate', 'done'] : ['shoot', 'load', 'plate', 'done']; this.after(.6, () => this.step()); }
   step() {
     if (this.state !== 'lesson') return; const s = this.now = this.steps.shift(), v = this.vr; this.since = 0; if (s !== 'shoot') this.sound.streak();
     const T = { shoot: [v ? 'לוחצים על ההדק' : 'מכוונים ולוחצים', 'להפיל את שתי המטרות'], load: [v ? 'מטים את הקנה למטה' : 'לוחצים כשהרובה ריק', 'וכך טוענים שתי יריות'], hold: ['גם ביד השנייה', 'לקרב לקנה ולהחזיק את כפתור הצד'], plate: ['עכשיו באוויר!', 'לפגוע בצלחת אחת'], done: ['מוכנים!', 'חוזרים לתפריט'] }[s];
@@ -70,11 +75,11 @@ export class Game {
   }
   teach(dt) { this.since += dt; const s = this.now; if (s === 'load' && this.shells > 0 && this.since > .4) this.step(); if (s === 'hold') { this.grip = this.held ? (this.grip || 0) + dt : 0; if (this.grip > .5 || this.since > 25) this.step(); } if (s === 'plate' && !this.targets.length && this.since > .8) { this.since = 0; this.plate(Math.random() < .5 ? 0 : 1, 'plate', .8); } }
   bull(x, y, z) { const m = makeBull(), t = { type: 'still', kind: 'still', m, p: new THREE.Vector3(x, y, z), r: .5, age: 0, up: y }; m.position.copy(t.p); m.lookAt(0, y, 0); this.scene.add(m); this.targets.push(t); return t; }
-  start(mode) { this.clear(); this.mode = mode; this.world.theme(this.place0); this.score = 0; this.round = 1; this.shells = 2; this.streak = 0; this.cup = this.players > 1 ? { n: this.players, legs: mode === 'mix' ? [1] : [1, 3, 5], leg: 0, who: 0, scores: Array(this.players).fill(0) } : null; if (this.cup) this.turn(); else this.newRound(); }
+  start(mode) { this.clear(); this.mode = mode; this.go(this.place0); this.score = 0; this.round = 1; this.shells = 2; this.streak = 0; this.beach.reset(); this.cup = this.players > 1 ? { n: this.players, legs: mode === 'mix' ? [1] : mode === 'beach' ? [2, 4] : [1, 3, 5], leg: 0, who: 0, scores: Array(this.players).fill(0) } : null; if (this.cup) this.turn(); else this.newRound(); }
   // ---- a contest: everyone plays the same rounds, one after the other
   turn() {
     const c = this.cup, [name, col] = TEAM[c.who], first = !c.leg && !c.who; this.clear(); this.state = 'pass'; this.round = c.legs[c.leg]; this.score = c.scores[c.who]; this.shells = 2; this.streak = 0; this.results = []; this.show(this.big, this.bNext); this.world.hour(this.mode === 'mix' ? 9 : this.round);
-    this.say((p) => { p.text(`התור של ${name}`, 160, 32, 42, col); p.text(first ? `תחרות בין ${c.n} משתתפים` : this.vr ? 'להעביר את המשקפיים' : 'להעביר את העכבר', 160, 76, 27, W); if (first) p.text(this.mode === 'mix' ? 'דקה אחת לכל אחד' : 'שלושה סיבובים לכל אחד', 160, 118, 24, G); else c.scores.forEach((s, i) => { const w = 300 / c.n, x = 160 + ((c.n - 1) / 2 - i) * w; p.text(num(s), x, 116, 25, TEAM[i][1], { dir: 'ltr' }); if (i === c.who) p.rect(Math.round(x - w * .36), 134, Math.round(w * .72), 3, TEAM[i][1]); }); });
+    this.say((p) => { p.text(`התור של ${name}`, 160, 32, 42, col); p.text(first ? `תחרות בין ${c.n} משתתפים` : this.vr ? 'להעביר את המשקפיים' : 'להעביר את העכבר', 160, 76, 27, W); if (first) p.text(this.mode === 'mix' ? 'דקה אחת לכל אחד' : this.mode === 'beach' ? 'שני גלים לכל אחד' : 'שלושה סיבובים לכל אחד', 160, 118, 24, G); else c.scores.forEach((s, i) => { const w = 300 / c.n, x = 160 + ((c.n - 1) / 2 - i) * w; p.text(num(s), x, 116, 25, TEAM[i][1], { dir: 'ltr' }); if (i === c.who) p.rect(Math.round(x - w * .36), 134, Math.round(w * .72), 3, TEAM[i][1]); }); });
   }
   turnOver() { const c = this.cup; c.scores[c.who] = this.score; if (++c.who === c.n) { c.who = 0; c.leg++; } if (c.leg < c.legs.length) this.turn(); else this.ranking(); }
   ranking() {
@@ -84,7 +89,7 @@ export class Game {
   }
   /** The headset fell asleep between two players: keep the contest for a quarter of an hour. */
   park() { const k = this.cup && this.state !== 'over' ? { cup: this.cup, mode: this.mode, at: Date.now() } : null; this.menu(); this.kept = k; }
-  unpark() { const k = this.kept; this.kept = null; if (!k || Date.now() - k.at > 9e5) return false; this.clear(); this.mode = k.mode; this.world.theme(this.place0); this.cup = k.cup; this.turn(); return true; }
+  unpark() { const k = this.kept; this.kept = null; if (!k || Date.now() - k.at > 9e5) return false; this.clear(); this.mode = k.mode; this.go(this.place0); this.cup = k.cup; this.turn(); return true; }
   get place0() { return this.mode === 'mix' ? 'plates' : this.mode; }
   // ---- one minute: everything at once, and the beaver in the way
   minute() {
@@ -107,7 +112,7 @@ export class Game {
     if (rec) this.after(.4, () => this.fx.burst(new THREE.Vector3(0, 4.4, -6.2), [Y, O, G, '#6fb8ff'], 90, 5, { life: 1.8, size: .15 })); this.after(1.1, () => { if (this.state === 'over') this.show(this.big, this.bAgain, this.bMenu); });
   }
   newRound() {
-    if (this.mode === 'mix') return this.minute();
+    if (this.mode === 'mix') return this.minute(); if (this.mode === 'beach') return this.beach.wave();
     this.state = 'play'; this.results = []; this.gold = this.round > 1 ? 1 : 0; this.queue = waves(this.round); this.show(this.panel, this.big); this.drawPanel(); this.sound.begin(); this.world.hour(this.round);
     if (this.cup) { const c = this.cup; this.say((p) => { p.text(`סיבוב ${c.leg + 1} מתוך ${c.legs.length}`, 160, 56, 44, TEAM[c.who][1]); p.text(this.mode === 'ducks' ? `${PER} ברווזים` : `${PER} צלחות`, 160, 112, 30, W); }); } else this.say((p) => { p.text(`סיבוב ${this.round}`, 160, 56, 62, Y); p.text(`צריך לפגוע ב-${need(this.round, this.level)} מתוך ${PER}`, 160, 114, 26, W); });
     this.after(2.1, () => { this.big.visible = false; }); this.after(2.6, () => this.wave());
@@ -155,8 +160,8 @@ export class Game {
     if (!this.live) {
       if (this.help.hit(o, d) > 0) { this.sound.streak(); this.show(); this.state = 'wait'; this.after(.3, () => this.lesson()); return true; }
       for (const [x, f] of [[this.oLevel, () => { this.level = (this.level + 1) % 3; store.set('level', this.level); this.scores(); }], [this.oSound, () => { this.volume = (this.volume + 1) % SOUND.length; store.set('volume', this.volume); this.sound.volume(...SOUND[this.volume].slice(1)); }], [this.oPlayers, () => { this.players = this.players % 4 + 1; store.set('players', this.players); }]]) { const h = x.hit(o, d, .1); if (h > 0) { f(); this.options(); x.t = .4; this.fx.burst(o.clone().addScaledVector(d, h), ['#f7f3e3', Y], 12, 2, { life: .5, size: .08 }); this.sound.streak(); return true; } }
-      let b = null, t = 1e9; for (const x of [this.bDucks, this.bPlates, this.bMix, this.bAgain, this.bMenu, this.bNext]) { const h = x.hit(o, d, .25); if (h > 0 && h < t) { t = h; b = x; } } if (!b) return this.poke(o, d);
-      const p = o.clone().addScaledVector(d, t); this.fx.burst(p, ['#f7f3e3', '#74432a', Y], 34, 3.4, { life: .8 }); this.sound.smash(p); this.show(); this.jobs = []; this.state = 'wait'; if (b === this.bNext) this.onTurn?.(); this.after(.45, () => (b === this.bNext ? this.newRound() : b === this.bDucks ? this.start('ducks') : b === this.bPlates ? this.start('plates') : b === this.bMix ? this.start('mix') : b === this.bAgain ? this.start(this.mode) : this.menu())); return true;
+      let b = null, t = 1e9; for (const x of [this.bDucks, this.bPlates, this.bMix, this.bBeach, this.bAgain, this.bMenu, this.bNext]) { const h = x.hit(o, d, .25); if (h > 0 && h < t) { t = h; b = x; } } if (!b) return this.poke(o, d);
+      const p = o.clone().addScaledVector(d, t); this.fx.burst(p, ['#f7f3e3', '#74432a', Y], 34, 3.4, { life: .8 }); this.sound.smash(p); this.show(); this.jobs = []; this.state = 'wait'; if (b === this.bNext) this.onTurn?.(); this.after(.45, () => (b === this.bNext ? this.newRound() : b === this.bDucks ? this.start('ducks') : b === this.bPlates ? this.start('plates') : b === this.bMix ? this.start('mix') : b === this.bBeach ? this.start('beach') : b === this.bAgain ? this.start(this.mode) : this.menu())); return true;
     }
     this.shells--; const got = [], v = new THREE.Vector3(); for (const t of this.targets) { v.copy(t.p).sub(o); const l = v.length(); if (v.angleTo(d) < Math.atan(t.r / l) + LEVELS[this.level].spread * (t.type === 'plate' ? 1.7 : 1)) got.push(t); }
     for (const t of got) { this.streak++; const x = this.mult(); let pts = ({ gold: 500, rabbit: 150, tower: 150 }[t.kind] || 100) + (this.round - 1) * 10; if (t.age < 1.6) pts += 50; pts *= x * (got.length > 1 ? 2 : 1); if (this.state !== 'lesson') this.score += pts; if (this.streak === 5 || this.streak === 10) { this.sound.streak(); this.fx.text(new THREE.Vector3(0, 3.1, -7), `רצף ${this.streak}! ניקוד ×${x}`, O, 1.15, 'rtl'); } if (t.kind === 'gold') { this.sound.gold(t.p); if (this.mode === 'mix' && this.state === 'play') { this.clock += 3; this.fx.text(t.p.clone().add(new THREE.Vector3(0, 2.1, 0)), '3 שניות!', G, clamp(t.p.distanceTo(o) / 11, .8, 2.2), 'rtl'); } } const p = t.p.clone(); this.fx.burst(p, t.m.colors, t.type === 'duck' ? 24 : 54, t.type === 'duck' ? 2.6 : 5, { g: t.type === 'duck' ? 1.6 : 6, life: t.type === 'duck' ? 1.8 : 1.2, size: t.type === 'duck' ? .12 : .16 }); if (this.state !== 'lesson') this.fx.text(p.add(new THREE.Vector3(0, 1.1, 0)), (got.length > 1 ? 'x2  ' : '') + '+' + pts, got.length > 1 ? O : Y, clamp(p.distanceTo(o) / 11, .8, 2.2)); this.sound[t.type === 'duck' ? 'puff' : 'smash'](t.p); }
@@ -164,12 +169,12 @@ export class Game {
     return got.length > 0 || this.poke(o, d);
   }
   /** Shooting at the scenery behind: nothing is hurt, but it answers. */
-  poke(o, d) { const q = this.world.life.poke(o, d); if (!q) return false; if (q.what === 'duck') { this.sound.quack(q.p); this.fx.burst(q.p, ['#ffffff', '#9fd8ff', '#5fb0ea'], 22, 2.6, { life: .8, size: .09 }); } else this.sound.fling(q.p); return true; }
-  reload() { this.shells = 2; if (this.state === 'play') this.drawPanel(); }
+  poke(o, d) { if (this.mode === 'beach') return false; const q = this.world.life.poke(o, d); if (!q) return false; if (q.what === 'duck') { this.sound.quack(q.p); this.fx.burst(q.p, ['#ffffff', '#9fd8ff', '#5fb0ea'], 22, 2.6, { life: .8, size: .09 }); } else this.sound.fling(q.p); return true; }
+  reload() { this.shells = 2; if (this.state === 'play' && this.mode !== 'beach') this.drawPanel(); }
   update(dt) {
     if (this.hold > 0) return this.waiting(dt); this.time += dt; for (const j of [...this.jobs]) { j.t -= dt; if (j.t <= 0) { const i = this.jobs.indexOf(j); if (i >= 0) { this.jobs.splice(i, 1); j.f(); } } }
     for (const b of this.boards) if (b.visible && b !== this.panel) { b.t = Math.min(1, b.t + dt * 4); const e = 1 - (1 - b.t) ** 3; b.scale.setScalar(.6 + .4 * e); }
-    for (const t of [...this.targets]) { t.age += dt; (t.type === 'duck' ? this.fly : t.type === 'still' ? this.stand : this.arc).call(this, t, dt); } if (this.state === 'lesson') this.teach(dt); if (this.run && this.state === 'play' && this.mode === 'mix') this.tick(dt);
+    for (const t of [...this.targets]) { t.age += dt; (t.type === 'duck' ? this.fly : t.type === 'still' ? this.stand : this.arc).call(this, t, dt); } if (this.state === 'lesson') this.teach(dt); if (this.run && this.state === 'play' && this.mode === 'mix') this.tick(dt); if (this.mode === 'beach') this.beach.update(dt);
     for (const t of [...this.falling]) { t.ft += dt; if (t.ft < 0) continue; t.fv.y -= 9 * dt; t.p.addScaledVector(t.fv, dt); t.m.position.copy(t.p); t.m.rotation.y += dt * 9; t.m.tilt.rotation.z -= dt * 6; t.m.flap(1.1 + Math.sin(t.ft * 40) * .2); if (Math.random() < dt * 16) this.fx.add(t.p, new THREE.Vector3(rnd(-.5, .5), rnd(.2, 1), rnd(-.5, .5)), .07, '#ffffff', 1.6, .7); if (t.p.y < .35) { this.falling.splice(this.falling.indexOf(t), 1); this.scene.remove(t.m); this.fx.burst(t.p, ['#8fe14f', '#ffffff', '#57ba3c'], 16, 2.2, { life: .8 }); this.sound.thud(t.p); } }
     let k = 0; for (const t of [...this.targets, ...this.falling]) { const m = this.shades[k++]; if (!m) break; m.visible = true; m.position.x = t.p.x; m.position.z = t.p.z; m.scale.setScalar(clamp(1.35 - t.p.y * .07, .5, 1.3)); } while (k < this.shades.length) this.shades[k++].visible = false;
     for (const f of this.flies) { const q = this.time * .5 + f.s, a = f.a + Math.sin(q) * .5, d = f.r + Math.sin(q * .7) * .4, x = Math.sin(a) * d, z = -Math.cos(a) * d; f.m.rotation.y = Math.atan2(x - f.m.position.x, z - f.m.position.z); f.m.position.set(x, 1.15 + Math.sin(q * 1.9) * .25 + Math.sin(this.time * 9 + f.s) * .02, z); f.m.flap(Math.sin(this.time * 22 + f.s) * .9); }
