@@ -1,23 +1,26 @@
 import * as THREE from 'three';
-import { World } from './world.js'; import { Fx } from './fx.js'; import { Sound } from './sound.js'; import { Game } from './game.js'; import { Pix, loadFont } from './pixel.js'; import { makeGun, makeHand, makeDuck, makePlate, makeBull } from './models.js'; import { machine, makeTurret, KINDS } from './real/machines.js'; import { PIVOT } from './beach.js';
+import { World } from './world.js'; import { Fx } from './fx.js'; import { Sound } from './sound.js'; import { Game } from './game.js'; import { Pix, loadFont } from './pixel.js'; import { makeGun, makeHand, makeDuck, makePlate, makeBull } from './models.js'; import { machine, makeTurret, KINDS } from './real/machines.js'; import { PIVOT } from './beach.js'; import { stock, load as loadStock } from './real/stock.js';
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('hunt-' + k)) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem('hunt-' + k, JSON.stringify(v)); } catch { /* private browsing */ } };
 const $ = (id) => document.getElementById(id), V = () => new THREE.Vector3();
+const VER = new URL(document.currentScript?.src || location.href).search;
 await_font();
 async function await_font() {
   try { await loadFont(); } catch { /* the system font will do */ }
+  // the photographs, shapes and recordings of the beach; without them the beach is drawn the old way
+  const go = $('go'), v = VER; try { await Promise.race([loadStock('assets/', v, (s) => { go.textContent = `טוען… ${Math.round(s * 100)}%`; }), new Promise((_, no) => setTimeout(() => no(new Error('too slow')), 60000))]); } catch (e) { stock.late = true; stock.ok = false; console.warn('beach files', e); } go.textContent = 'טוען…';
   await new Promise((r) => setTimeout(r, 30)); boot();
 }
 function boot() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(1.2); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); $('view').appendChild(renderer.domElement);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, .02, 600), rig = new THREE.Group(); rig.add(cam); scene.add(rig); cam.position.set(0, 1.66, 0);
   const world = new World(scene, renderer), fx = new Fx(scene), sound = new Sound(), game = new Game({ scene, world, fx, sound });
-  const gun = makeGun(); scene.add(gun); const tur = makeTurret(world.place.M); tur.position.copy(PIVOT); scene.add(tur); const off = makeHand(); off.visible = false; scene.add(off);
+  const gun = makeGun(); scene.add(gun); const tur = makeTurret(world.place.M); tur.position.copy(PIVOT); scene.add(tur); game.beach.gx = tur.gx; const off = makeHand(); off.visible = false; scene.add(off);
   let dot = new Pix(15, 15, .02, { overlay: true }).draw((p) => { for (const [c, k] of [['#16161c', 1], ['#ffffff', 0]]) { p.rect(7 - k, 0, 1 + 2 * k, 5, c).rect(7 - k, 10, 1 + 2 * k, 5, c).rect(0, 7 - k, 5, 1 + 2 * k, c).rect(10, 7 - k, 5, 1 + 2 * k, c); } }).mesh; scene.add(dot); const pixDot = dot, ringDot = new Pix(40, 40, .0085, { overlay: true, k: 4 }).draw((p) => { const g = p.g; for (const [w, c] of [[3.4, 'rgba(10,10,8,.55)'], [1.7, '#fff']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(20, 20, 13, 0, 7); g.stroke(); g.fillStyle = c; g.beginPath(); g.arc(20, 20, w * .72, 0, 7); g.fill(); } }).mesh; ringDot.visible = false; scene.add(ringDot);
   const tip = new Pix(250, 38, .0009, { overlay: true }); scene.add(tip.mesh); tip.mesh.visible = false;
 
   // ---- show everything once behind the first page, so nothing has to be prepared in the middle of a game
-  { const all = [...[0, 1, 2, 3].map(makeDuck), ...['plate', 'gold', 'rabbit', 'tower'].map(makePlate), makeBull(), ...KINDS.map((k) => machine(k, world.place.M))], was = []; for (const m of all) { m.position.set(0, 2, -6); scene.add(m); } scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ffe14a'); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ff7a3a'); renderer.setSize(64, 64); renderer.render(scene, cam); for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } for (const m of all) scene.remove(m); fx.update(2, cam.position); }
+  { const all = [...[0, 1, 2, 3].map(makeDuck), ...['plate', 'gold', 'rabbit', 'tower'].map(makePlate), makeBull(), ...KINDS.map((k) => machine(k, world.place.M)), ...KINDS.map((k) => { const m = machine(k, world.place.M); m.traverse((x) => { if (x.isMesh) x.material = x.burnt || world.place.M.burnt; }); return m; })], was = []; for (const m of all) { m.position.set(0, 2, -6); scene.add(m); } scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ffe14a'); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ff7a3a'); renderer.setSize(64, 64); renderer.render(scene, cam); for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } for (const m of all) scene.remove(m); fx.update(2, cam.position); }
 
   // ---- the gun
   const aim = { o: V(), d: new THREE.Vector3(0, 0, -1), q: new THREE.Quaternion(), pos: V() }, st = { cool: 0, kick: 0, brk: 0, loading: 0, dry: 0, flash: 0, mark: 0, pitch: load('pitch', 0) };
@@ -70,7 +73,7 @@ function boot() {
   // ---- every frame
   const eye = V(), ef = V(); let last = 0; const pace = { n: 0, t: 0, step: 0 };
   // when the headset cannot keep up, soften the edges of the view first and then ask for a calmer rate
-  const keepUp = (ms) => { if (ms > 200) return; pace.n++; pace.t += ms; if (pace.t < 3000) return; const fps = pace.n / pace.t * 1000, s = renderer.xr.getSession(), goal = s?.frameRate || 72; pace.n = pace.t = 0; if (fps > goal * .93 || pace.step > 2) return; const k = pace.step++; if (k === 0) { renderer.xr.setFoveation(1); beach.blast.room = 2.8; } else if (k === 1) { if (goal > 72) s.updateTargetFrameRate?.(72)?.catch?.(() => {}); beach.blast.room = 1.8; } else world.place.plain(); };
+  const keepUp = (ms) => { if (ms > 200) return; pace.n++; pace.t += ms; if (pace.t < 3000) return; const fps = pace.n / pace.t * 1000, s = renderer.xr.getSession(), goal = s?.frameRate || 72; pace.n = pace.t = 0; if (fps > goal * .93 || pace.step > 3) return; const k = pace.step++; if (k === 0) { renderer.xr.setFoveation(1); beach.blast.room = 2.8; } else if (k === 1) { if (goal > 72) s.updateTargetFrameRate?.(72)?.catch?.(() => {}); beach.blast.room = 1.8; } else if (k === 2) world.place.flat(); else world.place.plain(); };
   renderer.setAnimationLoop((now, frame) => {
     const dt = Math.min(.05, (now - last) / 1000 || 0); if (inVR && !paused) keepUp(now - last); last = now; if (inVR && settle > 0 && (settle -= dt) <= 0 && !recenter(frame)) settle = .1; rig.updateMatrixWorld(true); if (inVR) vrAim(dt); else flatAim(dt);
     const at = fort(); if (game.level === 0 && game.shells <= 0 && st.loading <= 0) { if ((st.rest = (st.rest || 0) + dt) > .35) { st.rest = 0; reload(); } } else st.rest = 0; st.cool -= dt; st.flash -= dt; st.kick = Math.max(0, st.kick - dt * 5.5); if (st.loading > 0) { const was = st.loading; st.loading -= dt; if (was > .2 && st.loading <= .2) { sound.close(); buzz(main, .5, 40); } if (st.loading <= 0) game.reload(); } const open = st.loading > 0 ? Math.sin(Math.min(1, (.5 - st.loading) / .5) * Math.PI) : 0;

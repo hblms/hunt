@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, blend, oval, flow, wing, cl, sm } from './kit.js';
+import { stock, shape } from './stock.js';
 
 // Real shapes at real size, all built here. Everything looks towards +z and stands on y = 0.
 const DUST = '#b9a47c', DARK = '#1f211e', RUB = '#1b1b1a', GLASS = '#22343c', STEEL = '#4a4f50';
@@ -68,16 +69,33 @@ const round = () => { const k = new Kit(3); k.lathe([[0, .62], [.07, .5], [.15, 
 const made = {}; const get = (n, f) => (made[n] ||= f()), both = (n, f) => { Kit.low = true; const lo = get(n + '~', f); Kit.low = false; const hi = get(n, f); return hi.isBufferGeometry ? { it: [hi, lo] } : Object.fromEntries(Object.keys(hi).map((k) => [k, [hi[k], lo[k]]])); };
 /** M holds the shared materials: paint, burnt, cloth. */
 export function machine(k, M) {
+  if (stock.ok && STOCK[k]) return STOCK[k](M);
   const g = new THREE.Group(), add = (geo, x = 0, y = 0, z = 0, mat = M.paint) => { const m = new THREE.Mesh(geo[0], mat); m.position.set(x, y, z); m.pair = geo; g.add(m); return m; };
   /** Far away a simpler shape is enough. */
   g.lod = (far) => { if (g.isFar !== far) { g.isFar = far; for (const m of g.children) m.geometry = m.pair[far ? 1 : 0]; } };
   if (k === 'boat') { const q = both(k, boat); add(q.body); g.ramp = add(q.ramp, 0, .3, 4.32); g.ramp.rotation.x = -.06; } else if (k === 'tank') { const q = both(k, tank); add(q.body); g.top = add(q.top, 0, 1.43, .1); } else if (k === 'ship') { const q = both(k, ship); add(q.body); g.guns = [add(q.gun, 0, 4.05, 15.5), add(q.gun, 0, 3.4, -18)]; }
   else if (k === 'crate') { const q = both(k, crate); add(q.body); g.chute = add(q.chute, 0, 0, 0, M.cloth); } else add(both(k, { jeep, plane, heli, shell: round }[k]).it); return g;
 }
+// ---- the same machines from real models
+const TOP = [0, 1.66, -.2];
+function group(M) {
+  const g = new THREE.Group(); g.lod = (far) => { if (g.isFar !== far) { g.isFar = far; for (const m of g.children) if (m.pair) m.geometry = m.pair[far ? 1 : 0]; } };
+  g.put = (name, part = 'body', at = null, kind = 'out') => { const pair = [shape(name, part, 0, at), shape(name, part, 1, at)], m = new THREE.Mesh(pair[0], M.skin(name, kind)); m.pair = pair; m.burnt = M.skin(name, 'burnt'); m.castShadow = m.receiveShadow = true; if (name === 'jeep' || name === 'heli' || name === 'plane') m.customDepthMaterial = M.turnShade; if (at) m.position.set(...at); g.add(m); return m; }; return g;
+}
+const STOCK = {
+  tank: (M) => { const g = group(M); g.put('tank'); g.top = g.put('tank', 'top', TOP); g.top.z0 = TOP[2]; g.mz = [2.2, 5.3]; return g; },
+  jeep: (M) => { const g = group(M); g.put('jeep'); const post = new THREE.Mesh(POST, M.iron); post.position.set(0, 1.18, -.75); post.pair = [POST, POST]; post.burnt = M.burnt; g.add(post); for (const p of ['body', 'barrel']) { const q = g.put('gun', p); q.rotation.y = Math.PI; q.position.set(-.03, 1.56, -.5); } return g; },
+  plane: (M) => { const g = group(M); g.put('plane'); return g; },
+  heli: (M) => { const g = group(M); g.put('heli'); return g; },
+  ship: (M) => { const g = group(M); g.put('ship').position.y = .45; g.guns = [22, -24].map((z) => { const o = new THREE.Object3D(); o.position.set(0, 4.4, z); g.add(o); return o; }); g.cs = [-34, -23, -12, -1, 10, 21, 30]; return g; },
+  crate: (M) => { const g = group(M), b = g.put('woodbox'); b.scale.setScalar(1.55); b.position.y = -.29; g.chute = g.put('chute'); g.chute.position.y = 3.72; g.chute.castShadow = false; return g; },
+}, POST = new THREE.CylinderGeometry(.03, .045, .62, 8);
+
 export const KINDS = ['boat', 'jeep', 'tank', 'plane', 'heli', 'ship', 'crate', 'shell'];
 
 /** The twin gun on its post, seen from half a metre: the origin is the pivot, -z is forward. */
 export function makeTurret(M) {
+  if (stock.ok) return twin(M);
   const g = new THREE.Group(), X = [Math.PI / 2, 0, 0], gm = '#3d4245', gd = '#24282a', b = new Kit(1.6, (v, n, c) => c.multiplyScalar(.8 + .2 * n.y), true), q = new Kit(1.6, null, true);
   b.b(.13, .1, .46, '#4b5236', [0, -.035, -.16], [0, 0, 0], { b: .012 }).b(.34, .035, .2, gd, [0, -.075, -.12]).c(.055, .07, .14, gd, [0, -.15, -.1], [0, 0, 0], { n: 20 }).c(.034, .042, .9, gm, [0, -.095, -.72], X, { n: 20 }).c(.056, .056, .13, gd, [0, -.095, -1.18], X, { n: 20 }).c(.03, .03, .135, '#050505', [0, -.095, -1.182], X, { n: 14 }).c(.06, .06, .3, '#4b5236', [0, -.095, -.36], X, { n: 20 });
   for (const e of [-1, 1]) { const x = e * .085; b.b(.072, .1, .5, gm, [x, .02, -.16], [0, 0, 0], { b: .008 }).b(.066, .018, .3, gd, [x, .078, -.2], [0, 0, 0], { b: .005 }).b(.012, .02, .1, '#8d9498', [x + e * .043, .035, -.12], [0, 0, 0], { b: .004 }); b.b(.13, .15, .24, '#4b5236', [e * .215, -.005, -.2], [0, 0, 0], { b: .012 }).b(.134, .012, .244, '#3c4229', [e * .215, .07, -.2], [0, 0, 0], { b: .004 }); for (let i = 0; i < 7; i++) b.c(.0085, .0085, .08, '#b98f45', [e * (.19 - i * .011), .083 + Math.sin(i / 6 * Math.PI) * .012, -.2], X, { n: 7 }).c(.002, .0075, .024, '#a5673a', [e * (.19 - i * .011), .083 + Math.sin(i / 6 * Math.PI) * .012, -.252], [-Math.PI / 2, 0, 0], { n: 7 }); for (let i = 0; i < 4; i++) b.c(.006, .006, .008, '#8d9498', [x + e * .037, .05 - (i % 2) * .06, -.04 - (i >> 1) * .22], [0, 0, Math.PI / 2], { n: 6 });
@@ -88,5 +106,14 @@ export function makeTurret(M) {
   // how hot the barrels are, on a small strip under the sight
   const bar = new THREE.MeshBasicMaterial({ fog: false }), m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), bar), back = new THREE.Mesh(new RoundPlate(.15, .02), new THREE.MeshBasicMaterial({ color: '#0d0f10', fog: false })); back.position.set(0, .094, .075); m.position.set(0, .094, .079); g.add(back, m); const red = new THREE.Color('#ff4020'), c1 = new THREE.Color('#9fb86a'), c2 = new THREE.Color('#ffae3a'), glow = new THREE.Color('#ff3a10');
   g.heat = (t, lock) => { M.barrel.emissive.copy(glow).multiplyScalar(cl(t - .4) ** 1.7 * 1.15); const w = Math.max(.001, t * .14); m.scale.set(w, .011, .004); m.position.x = -.07 + w / 2; bar.color.copy(lock ? red : c1).lerp(c2, lock ? 0 : t); }; return g;
+}
+/** Two heavy machine guns side by side on one pivot, and gloved hands on the grips. */
+function twin(M) {
+  const g = new THREE.Group(), GX = .112, arms = new THREE.Group(), hands = new THREE.Group(), body = M.skin('gun', 'in'), hot = M.skin('gun', 'hot'), cloth = M.skin('arm', 'in'), X = [Math.PI / 2, 0, 0], gd = '#24282a';
+  for (const e of [-1, 1]) { const b = new THREE.Mesh(shape('gun'), body), q = new THREE.Mesh(shape('gun', 'barrel'), hot), a = new THREE.Mesh(shape('arm'), cloth); for (const m of [b, q]) { m.position.set(e * (GX - .024), .037, 0); m.scale.x = -e; } a.scale.x = -e; a.position.set(e * (GX + .028), .03, .152); g.add(b); arms.add(q); hands.add(a); }
+  const k = new Kit(1.6, (v, n, c) => c.multiplyScalar(.8 + .2 * n.y), true); k.b(.3, .03, .16, gd, [0, -.155, -.12], [0, 0, 0], { b: .008 }).c(.05, .062, .13, gd, [0, -.2, -.1], [0, 0, 0], { n: 20 }).b(.05, .12, .05, gd, [0, -.09, -.12], [0, 0, 0], { b: .01 });
+  k.b(.012, .15, .012, gd, [0, .12, -.3]).ring(.052, .0028, gd, [0, .245, -.3], [0, 0, 0], { n: 32 }).ring(.02, .0022, gd, [0, .245, -.3], [0, 0, 0], { n: 20 }); for (const [w, h, x, y] of [[.034, .002, .036, .245], [.034, .002, -.036, .245], [.002, .034, 0, .281], [.002, .034, 0, .209]]) k.b(w, h, .002, gd, [x, y, -.3], [0, 0, 0], { b: 0 }); g.add(new THREE.Mesh(k.build(), M.steel), arms, hands); g.arms = arms; g.hands = hands; g.gx = GX;
+  const bar = new THREE.MeshBasicMaterial({ fog: false }), m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), bar), back = new THREE.Mesh(new RoundPlate(.15, .02), new THREE.MeshBasicMaterial({ color: '#0d0f10', fog: false })); back.position.set(0, .15, .1); m.position.set(0, .15, .104); g.add(back, m); const red = new THREE.Color('#ff4020'), c1 = new THREE.Color('#9fb86a'), c2 = new THREE.Color('#ffae3a'), glow = new THREE.Color('#ff3a10');
+  g.heat = (t, lock) => { hot.emissive.copy(glow).multiplyScalar(cl(t - .4) ** 1.7 * 2.2); const w = Math.max(.001, t * .14); m.scale.set(w, .011, .004); m.position.x = -.07 + w / 2; bar.color.copy(lock ? red : c1).lerp(c2, lock ? 0 : t); }; return g;
 }
 class RoundPlate extends THREE.BoxGeometry { constructor(w, h) { super(w, h, .006); } }

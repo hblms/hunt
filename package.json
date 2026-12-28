@@ -7,9 +7,15 @@
     "test": "node test/flat.mjs bDucks && node test/flat.mjs bPlates && node test/quest.mjs && node test/beach.mjs && node test/beachvr.mjs"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "esbuild": "^0.28.2",
     "iwer": "^2.10.0",
+    "meshoptimizer": "^1.3.0",
     "puppeteer-core": "^26.3.0",
-    "three": "^0.188.0"
+    "sharp": "^0.35.6",
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1"
   }
 }
