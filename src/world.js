@@ -1,0 +1,44 @@
+import * as THREE from 'three';
+import { Geo, solid, paint, rng } from './vox.js';
+import { tree } from './models.js';
+
+const T = {
+  ducks: { sky: ['#5fa8f0', '#74b6f5', '#8cc5f8', '#a9d6fa'], ground: ['#7ccf3f', '#86d646', '#74c63b'], far: '#4fae58', hills: ['#58b06a', '#4a9c74', '#7fb7c4'], snow: '#ffffff', cloud: '#ffffff', a: ['#2f8a3c', '#4fb548', '#8ede5a'], b: ['#2a7a48', '#3f9f55', '#6fce62'], grass: ['#3f9e33', '#57ba3c', '#8fe14f', '#c6f27a'] },
+  plates: { sky: ['#4b57a6', '#8d63ad', '#e27f86', '#ffb870'], ground: ['#6f9a4a', '#77a24f', '#688f46'], far: '#7a6a6a', hills: ['#7a5f7f', '#94648a', '#b9718c'], snow: '#ffdcc8', cloud: '#ffd0b8', a: ['#8a3f3a', '#c9603c', '#f09a4a'], b: ['#5b4a63', '#7d5f72', '#a87c80'], grass: ['#476b3c', '#5d8547', '#93a955', '#e0b765'] },
+};
+const sway = { value: 0 };
+const grassMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+grassMat.onBeforeCompile = (s) => { s.uniforms.uT = sway; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.x += sin(uT*1.6 + position.x*.7 + position.z*.5) * position.y * .045;'); };
+
+// kept clear in front, so that nothing hides the targets
+const TREES = [[-8.3, -12.5, .17, 0], [10.8, -16, .15, 1], [-14.5, -19, .13, 1], [15.6, -19, .12, 0], [17, -5, .16, 0], [-18, -3, .15, 1], [12, 11, .17, 1], [-11, 12, .16, 0], [1, 19, .15, 1]];
+const SHAPES = [[[[0, 34, 0, 11, 8], [-10, 25, 0, 8, 6], [10, 27, 0, 8.5, 6]], 26], [[[0, 27, 0, 9.5, 11]], 18]];
+
+function theme(P, plates) {
+  const g = new THREE.Group(), R = rng(77);
+  // sky in flat bands, like the old games
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const q = cv.getContext('2d'); [[0, 84], [84, 20], [104, 14], [118, 138]].forEach(([y, h], i) => { q.fillStyle = P.sky[i]; q.fillRect(0, y, 4, h); });
+  const st = new THREE.CanvasTexture(cv); st.colorSpace = THREE.SRGBColorSpace; st.magFilter = st.minFilter = THREE.NearestFilter; st.generateMipmaps = false;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(260, 24, 32), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -10; g.add(sky);
+  const far = new THREE.Mesh(new THREE.CircleGeometry(150, 40), new THREE.MeshBasicMaterial({ color: P.ground[0] })); far.rotation.x = -Math.PI / 2; far.position.y = -.12; g.add(far);
+  const L = new Geo(3);
+  for (let x = -27; x <= 27; x++) for (let z = -27; z <= 27; z++) { if (Math.hypot(x, z) > 27.5) continue; let li = 1; for (const [tx, tz, s] of TREES) if (Math.hypot(x - tx - s * 9, z - tz + s * 6) < s * 13) li = .8; L.flat(x, 0, z, 1, 1, P.ground[Math.floor(R() * 3)], li); }
+  // hills all the way around
+  [[46, 5, 3, 0], [68, 11, 4.5, 1], [100, 22, 8, 2]].forEach(([D, hh, w, k], j) => { const n = Math.round(Math.PI * 2 * D / w); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, u = a * (3 + j), h = Math.max(w * .5, Math.round(hh * (.55 + .3 * Math.sin(u + j * 2.1) + .22 * Math.sin(u * 2 + 1 + j)) / w * 2) * w / 2), p = [Math.sin(a) * D, h / 2 - 1.5, -Math.cos(a) * D], r = [0, -a, 0]; L.box(p, [w * 1.12, h + 3, w], P.hills[k], { r, skip: 'db', vary: .02 }); if (j === 2 && h > 15) L.box([p[0], h + 1, p[2]], [w * 1.12, 2.4, w], P.snow, { r, skip: 'db', vary: 0 }); } });
+  const cl = (a, y, k) => [[0, 0, 15, 4], [-3, 3, 8, 3], [4, 2.6, 6, 3], [1, -2.6, 20, 2.2]].forEach(([x, b, w, h]) => { const e = a + x * k / 120; const m = new THREE.Mesh(new THREE.BoxGeometry(w * k, h * k, 3), new THREE.MeshBasicMaterial({ color: P.cloud })); m.position.set(Math.sin(e) * 120, y + b * k, -Math.cos(e) * 120); m.rotation.y = -e; g.add(m); });
+  [[-.34, 33, 1], [.15, 44, 1.2], [.52, 31, .9], [-1.3, 40, 1.2], [1.6, 36, 1], [2.7, 42, 1.3], [-2.4, 34, 1]].forEach((c) => cl(...c));
+  TREES.forEach(([x, z, s, k]) => tree(L, [x, 0, z], s, SHAPES[k][0], SHAPES[k][1], k ? P.b : P.a));
+  if (plates) TRAPS.forEach(([x, , z]) => { L.box([x, .42, z], [1.5, .85, 1], '#4a4f7a').box([x, .95, z], [1.75, .2, 1.25], '#ffcf4a').box([x, .62, z + .51], [.9, .3, .02], '#1b1d33', { vary: 0 }); });
+  g.add(solid(L.build(), paint));
+  // tall grass that the ducks burst out of
+  const W = new Geo(6), c = () => P.grass[Math.floor(R() * R() * 4)];
+  for (let i = 0; i < 1250; i++) { const front = i < 850, a = front ? (R() - .5) * 2.5 : 1.25 + R() * 3.78, row = i % 5, d = 7.5 + row * .42 + R() * .3, h = .5 + R() * .8 + row * .07; W.box([Math.sin(a) * d, h / 2, -Math.cos(a) * d], [.1, h, .1], c(), { r: [0, -a + (R() - .5) * .5, (R() - .5) * .3], skip: 'db', vary: .05 }); }
+  for (let i = 0; i < 300; i++) { const a = R() * 6.283, d = 1.6 + R() * 5.4, h = .14 + R() * .22; W.box([Math.sin(a) * d, h / 2, -Math.cos(a) * d], [.07, h, .07], c(), { r: [0, -a, 0], skip: 'db', vary: .05 }); }
+  g.add(solid(W.build(), grassMat)); return g;
+}
+export const TRAPS = [[-4.1, 1.0, -5.5], [4.1, 1.0, -5.5]];
+export class World {
+  constructor(scene) { this.set = { ducks: theme(T.ducks, false), plates: theme(T.plates, true) }; scene.add(this.set.ducks, this.set.plates); this.theme('ducks'); }
+  theme(n) { for (const k in this.set) this.set[k].visible = k === n; }
+  update(t) { sway.value = t; }
+}

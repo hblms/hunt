@@ -1,0 +1,15 @@
+{
+  "name": "cube-hunt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=iife --legal-comments=eof --outfile=game.js",
+    "test": "node test/flat.mjs bDucks && node test/flat.mjs bPlates && node test/quest.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "iwer": "^2.10.0",
+    "puppeteer-core": "^26.3.0",
+    "three": "^0.188.0"
+  }
+}

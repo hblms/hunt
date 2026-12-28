@@ -1,0 +1,77 @@
+import * as THREE from 'three';
+import { World } from './world.js'; import { Fx } from './fx.js'; import { Sound } from './sound.js'; import { Game } from './game.js'; import { Pix, loadFont } from './pixel.js'; import { makeGun, makeHand } from './models.js';
+
+const $ = (id) => document.getElementById(id), V = () => new THREE.Vector3();
+await_font();
+async function await_font() {
+  try { await loadFont(); } catch { /* the system font will do */ }
+  await new Promise((r) => setTimeout(r, 30)); boot();
+}
+function boot() {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFramebufferScaleFactor(1.2); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); $('view').appendChild(renderer.domElement);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(68, 1, .02, 600), rig = new THREE.Group(); rig.add(cam); scene.add(rig); cam.position.set(0, 1.66, 0);
+  const world = new World(scene), fx = new Fx(scene), sound = new Sound(), game = new Game({ scene, world, fx, sound });
+  const gun = makeGun(); scene.add(gun); const off = makeHand(); off.visible = false; scene.add(off);
+  const dot = new Pix(15, 15, .02, { overlay: true }).draw((p) => { for (const [c, k] of [['#16161c', 1], ['#ffffff', 0]]) { p.rect(7 - k, 0, 1 + 2 * k, 5, c).rect(7 - k, 10, 1 + 2 * k, 5, c).rect(0, 7 - k, 5, 1 + 2 * k, c).rect(10, 7 - k, 5, 1 + 2 * k, c); } }).mesh; scene.add(dot);
+  const tip = new Pix(250, 38, .0009, { overlay: true }); scene.add(tip.mesh); tip.mesh.visible = false;
+
+  // ---- the gun
+  const aim = { o: V(), d: new THREE.Vector3(0, 0, -1), q: new THREE.Quaternion(), pos: V() }, st = { cool: 0, kick: 0, brk: 0, loading: 0, dry: 0, flash: 0 };
+  const buzz = (c, v, ms) => { const h = c?.src?.gamepad?.hapticActuators?.[0]; try { h?.pulse?.(v, ms)?.catch?.(() => {}); } catch { /* no vibration */ } };
+  function reload() { if (st.loading > 0 || game.shells >= 2) return; st.loading = .5; st.dry = 0; sound.open(); buzz(main, .35, 40); }
+  function fire() {
+    if (st.cool > 0 || st.loading > 0) return; if (game.shells <= 0) { st.dry++; sound.empty(); buzz(main, .2, 20); if (!inVR || st.dry >= 3) reload(); return; }
+    st.cool = .24; st.kick = 1; st.flash = .05; sound.shot(); buzz(main, 1, 90); if (held) buzz(other(), .7, 70); const m = gun.localToWorld(gun.muzzle.clone()); for (let i = 0; i < 7; i++) fx.add(m, aim.d.clone().multiplyScalar(2 + Math.random() * 3).add(V().randomDirection().multiplyScalar(.7)), .035 + Math.random() * .03, i % 2 ? '#ffffff' : '#d8d8e0', .5, -.6); game.shoot(aim.o, aim.d);
+  }
+
+  // ---- headset controllers
+  let inVR = false, main = null, held = false, paused = false; const hands = [0, 1].map((i) => { const ray = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i), c = { ray, grip, src: null, sq: false, btn: {} }; rig.add(ray, grip);
+    ray.addEventListener('connected', (e) => { c.src = e.data; if (!main || (e.data.handedness === 'right' && !st.chosen)) main = c; }); ray.addEventListener('disconnected', () => { c.src = null; c.sq = false; if (main === c) main = hands.find((h) => h.src) || null; });
+    ray.addEventListener('selectstart', () => { if (paused) return; if (main !== c && !held) { main = c; st.chosen = true; buzz(c, .4, 40); return; } if (main === c) fire(); }); ray.addEventListener('squeezestart', () => { c.sq = true; if (main === c) reload(); }); ray.addEventListener('squeezeend', () => { c.sq = false; }); return c; });
+  const other = () => hands.find((h) => h !== main && h.src);
+  const wp = V(), wq = new THREE.Quaternion(), op = V(), fw = V(), up = V(), mx = new THREE.Matrix4();
+  function vrAim(dt) {
+    if (!main?.src || !main.ray.visible) { gun.visible = dot.visible = off.visible = false; return; } gun.visible = true; main.ray.getWorldPosition(wp); main.ray.getWorldQuaternion(wq); fw.set(0, 0, -1).applyQuaternion(wq); up.set(0, 1, 0).applyQuaternion(wq);
+    const b = other(); held = false; off.visible = false;
+    if (b && b.ray.visible) { b.ray.getWorldPosition(op); const l = op.distanceTo(wp), dir = op.clone().sub(wp).normalize(); if (b.sq && l > .12 && l < .85 && dir.dot(fw) > .55) { held = true; fw.copy(dir); mx.lookAt(wp, op, up); wq.setFromRotationMatrix(mx); } off.visible = true; if (held) { off.position.copy(wp).addScaledVector(fw, clampLen(l)).addScaledVector(up, -.05); off.quaternion.copy(wq); } else { off.position.copy(op); b.ray.getWorldQuaternion(off.quaternion); } }
+    const k = held ? 1 - Math.exp(-dt * 26) : 1 - Math.exp(-dt * 45); if (aim.fresh) { aim.q.slerp(wq, k); aim.pos.copy(wp); } else { aim.q.copy(wq); aim.pos.copy(wp); aim.fresh = true; } aim.d.set(0, 0, -1).applyQuaternion(aim.q); aim.o.copy(aim.pos).addScaledVector(up.set(0, 1, 0).applyQuaternion(aim.q), .03);
+    if (aim.d.y < -.62 && game.shells < 2) reload();
+    for (const h of hands) { const bt = h.src?.gamepad?.buttons; if (!bt) continue; const a = !!bt[4]?.pressed, y = !!bt[5]?.pressed; if (a && !h.btn.a && h === main) reload(); if (y && !h.btn.y && game.state !== 'menu') { sound.close(); game.menu(); } h.btn.a = a; h.btn.y = y; }
+  }
+  const clampLen = (l) => Math.min(.34, Math.max(.2, l));
+
+  // ---- facing forward, and lifting the view for whoever is sitting
+  let settle = 0; const recenter = (frame) => { const p = frame?.getViewerPose(renderer.xr.getReferenceSpace()); if (!p) return false; const q = p.transform.orientation, h = p.transform.position, f = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)), a = Math.atan2(-f.x, -f.z); rig.rotation.y = -a; const r = new THREE.Vector3(h.x, 0, h.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -a); rig.position.set(-r.x, Math.min(.75, Math.max(0, 1.6 - h.y)), -r.z); return true; };
+  renderer.xr.addEventListener('sessionstart', () => { inVR = game.vr = true; settle = .5; aim.fresh = false; document.body.classList.add('playing'); game.menu(); const rs = renderer.xr.getReferenceSpace(); rs?.addEventListener?.('reset', () => { settle = .15; }); const s = renderer.xr.getSession(); paused = false; s.addEventListener('visibilitychange', () => { paused = s.visibilityState !== 'visible'; }); });
+  renderer.xr.addEventListener('sessionend', () => { inVR = game.vr = false; held = paused = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); off.visible = false; gun.visible = true; document.body.classList.remove('playing'); game.menu(); size(); });
+
+  // ---- without a headset: the mouse, or a finger
+  const ptr = new THREE.Vector2(0, .1), ray = new THREE.Raycaster(); let look = 0;
+  const point = (e) => { ptr.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); };
+  const flatAim = (dt) => {
+    look = THREE.MathUtils.damp(look, document.body.classList.contains('playing') ? -ptr.x * .3 : Math.sin(performance.now() / 9000) * .12, 5, dt); cam.position.set(0, 1.66, 0); cam.rotation.set(.115, look, 0, 'YXZ'); cam.updateMatrixWorld(); ray.setFromCamera(ptr, cam); const far = ray.ray.at(12, V());
+    gun.visible = document.body.classList.contains('playing'); aim.pos.set(.17, -.19, -.42).applyMatrix4(cam.matrixWorld); mx.lookAt(aim.pos, far, up.set(0, 1, 0)); aim.q.setFromRotationMatrix(mx); aim.o.copy(ray.ray.origin); aim.d.copy(ray.ray.direction);
+  };
+  addEventListener('pointermove', point); renderer.domElement.addEventListener('pointerdown', (e) => { if (inVR || !document.body.classList.contains('playing')) return; point(e); flatAim(0); if (e.button === 2) reload(); else fire(); }); addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('keydown', (e) => { if (e.code === 'KeyR') reload(); if (e.code === 'Escape' && !inVR) { if (game.state === 'menu') document.body.classList.remove('playing'); else game.menu(); } });
+  const size = () => { if (inVR) return; cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 92 : 68; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', size); size();
+  addEventListener('visibilitychange', () => { if (!inVR) paused = document.hidden; });
+
+  // ---- every frame
+  const eye = V(), ef = V(); let last = 0;
+  renderer.setAnimationLoop((now, frame) => {
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (inVR && settle > 0 && (settle -= dt) <= 0 && !recenter(frame)) settle = .1; rig.updateMatrixWorld(true); if (inVR) vrAim(dt); else flatAim(dt);
+    st.cool -= dt; st.flash -= dt; st.kick = Math.max(0, st.kick - dt * 5.5); if (st.loading > 0) { const was = st.loading; st.loading -= dt; if (was > .2 && st.loading <= .2) { sound.close(); buzz(main, .5, 40); } if (st.loading <= 0) game.reload(); } const open = st.loading > 0 ? Math.sin(Math.min(1, (.5 - st.loading) / .5) * Math.PI) : 0;
+    gun.position.copy(aim.pos); gun.quaternion.copy(aim.q); gun.translateZ(st.kick * .07); gun.rotateX(st.kick * st.kick * .2); gun.hinge.rotation.x = -open * .75; gun.flash.visible = st.flash > 0; gun.flash.rotation.z = now;
+    cam.getWorldPosition(eye); cam.getWorldDirection(ef); game.eye.copy(eye); sound.listen(eye, ef); dot.visible = gun.visible && inVR; if (dot.visible) { dot.position.copy(aim.o).addScaledVector(aim.d, 11); dot.lookAt(eye); }
+    const empty = game.shells <= 0 && st.loading <= 0 && gun.visible; if (tip.vr !== inVR) { tip.vr = inVR; tip.draw((p) => p.text(inVR ? 'קנה למטה = טעינה' : 'לחיצה = טעינה', 125, 19, 28, '#ffe14a', { outline: '#16161c' })); } tip.mesh.visible = empty; if (empty) { tip.mesh.position.copy(gun.position).addScaledVector(aim.d, .3); tip.mesh.position.y += .1; tip.mesh.lookAt(eye); }
+    if (!paused) { world.update(now / 1000); for (let i = window.hunt?.speed || 1; i > 0; i--) game.update(dt); fx.update(dt, eye); } renderer.render(scene, cam);
+  });
+
+  // ---- the first page
+  const go = $('go'), flat = $('flat'), note = $('note'); const start2d = () => { sound.start(); document.body.classList.add('playing'); game.menu(); };
+  const enter = async () => { sound.start(); note.textContent = ''; try { const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); await renderer.xr.setSession(s); renderer.xr.setFoveation(.6); } catch (e) { note.textContent = 'הכניסה למשקפיים לא הצליחה. כדאי לרענן את הדף, ללחוץ שוב ולאשר אם מופיעה שאלה.'; console.warn(e); } };
+  flat.onclick = start2d; document.body.classList.add('ready');
+  Promise.resolve(navigator.xr?.isSessionSupported('immersive-vr')).catch(() => false).then((ok) => { if (ok) { go.textContent = 'כניסה למשחק'; go.onclick = enter; flat.hidden = false; } else { go.textContent = 'לשחק כאן עם העכבר'; go.onclick = start2d; flat.hidden = true; note.textContent = 'במשקפיים: לפתוח את אותה כתובת בדפדפן של Quest.'; } go.disabled = false; });
+  if (location.hash === '#test') window.hunt = { game, renderer, aim, gun, st, rig, hands, cam, fire, reload, THREE };
+}
