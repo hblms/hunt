@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { World } from './world.js'; import { Fx } from './fx.js'; import { Sound } from './sound.js'; import { Game } from './game.js'; import { Pix, loadFont } from './pixel.js'; import { makeGun, makeHand, makeDuck, makePlate } from './models.js';
+import { World } from './world.js'; import { Fx } from './fx.js'; import { Sound } from './sound.js'; import { Game } from './game.js'; import { Pix, loadFont } from './pixel.js'; import { makeGun, makeHand, makeDuck, makePlate, makeBull } from './models.js';
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('hunt-' + k)) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem('hunt-' + k, JSON.stringify(v)); } catch { /* private browsing */ } };
 const $ = (id) => document.getElementById(id), V = () => new THREE.Vector3();
@@ -17,7 +17,7 @@ function boot() {
   const tip = new Pix(250, 38, .0009, { overlay: true }); scene.add(tip.mesh); tip.mesh.visible = false;
 
   // ---- show everything once behind the first page, so nothing has to be prepared in the middle of a game
-  { const all = [...[0, 1, 2, 3].map(makeDuck), ...['plate', 'gold', 'rabbit', 'tower'].map(makePlate)], was = []; for (const m of all) { m.position.set(0, 2, -6); scene.add(m); } scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ffe14a'); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ff7a3a'); renderer.setSize(64, 64); renderer.render(scene, cam); for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } for (const m of all) scene.remove(m); fx.update(2, cam.position); }
+  { const all = [...[0, 1, 2, 3].map(makeDuck), ...['plate', 'gold', 'rabbit', 'tower'].map(makePlate), makeBull()], was = []; for (const m of all) { m.position.set(0, 2, -6); scene.add(m); } scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ffe14a'); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ff7a3a'); renderer.setSize(64, 64); renderer.render(scene, cam); for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } for (const m of all) scene.remove(m); fx.update(2, cam.position); }
 
   // ---- the gun
   const aim = { o: V(), d: new THREE.Vector3(0, 0, -1), q: new THREE.Quaternion(), pos: V() }, st = { cool: 0, kick: 0, brk: 0, loading: 0, dry: 0, flash: 0, mark: 0, pitch: load('pitch', 0) };
