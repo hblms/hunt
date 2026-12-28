@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Geo, solid, paint, rng } from './vox.js';
-import { tree } from './models.js';
+import { tree } from './models.js'; import { yard, clear, wet, SHADOWS, Life } from './yard.js';
 
 const T = {
-  ducks: { sky: ['#5fa8f0', '#74b6f5', '#8cc5f8', '#a9d6fa'], ground: ['#7ccf3f', '#86d646', '#74c63b'], far: '#4fae58', hills: ['#58b06a', '#4a9c74', '#7fb7c4'], snow: '#ffffff', cloud: '#ffffff', flowers: ['#ff6f91', '#ffffff', '#b58cff', '#ff9a3c'], a: ['#2f8a3c', '#4fb548', '#8ede5a'], b: ['#2a7a48', '#3f9f55', '#6fce62'], grass: ['#3f9e33', '#57ba3c', '#8fe14f', '#c6f27a'] },
-  plates: { sky: ['#4b57a6', '#8d63ad', '#e27f86', '#ffb870'], ground: ['#6f9a4a', '#77a24f', '#688f46'], far: '#7a6a6a', hills: ['#7a5f7f', '#94648a', '#b9718c'], snow: '#ffdcc8', cloud: '#ffd0b8', flowers: ['#ffd0b8', '#ff8a5c', '#e2574c'], a: ['#8a3f3a', '#c9603c', '#f09a4a'], b: ['#5b4a63', '#7d5f72', '#a87c80'], grass: ['#476b3c', '#5d8547', '#93a955', '#e0b765'] },
+  ducks: { sky: ['#5fa8f0', '#74b6f5', '#8cc5f8', '#a9d6fa'], ground: ['#7ccf3f', '#86d646', '#74c63b'], far: '#4fae58', hills: ['#58b06a', '#4a9c74', '#7fb7c4'], snow: '#ffffff', cloud: '#ffffff', flowers: ['#ff6f91', '#ffffff', '#b58cff', '#ff9a3c'], a: ['#2f8a3c', '#4fb548', '#8ede5a'], b: ['#2a7a48', '#3f9f55', '#6fce62'], water: ['#3f8fd8', '#4b9de0', '#5fb0ea'], grass: ['#3f9e33', '#57ba3c', '#8fe14f', '#c6f27a'] },
+  plates: { sky: ['#4b57a6', '#8d63ad', '#e27f86', '#ffb870'], ground: ['#6f9a4a', '#77a24f', '#688f46'], far: '#7a6a6a', hills: ['#7a5f7f', '#94648a', '#b9718c'], snow: '#ffdcc8', cloud: '#ffd0b8', flowers: ['#ffd0b8', '#ff8a5c', '#e2574c'], a: ['#8a3f3a', '#c9603c', '#f09a4a'], b: ['#5b4a63', '#7d5f72', '#a87c80'], water: ['#5f6bb0', '#7a78b8', '#d68f90'], grass: ['#476b3c', '#5d8547', '#93a955', '#e0b765'] },
 };
 // the day moves on every two rounds: sky bands, the colour of the light, sun or moon and its height, stars
 const HOURS = {
@@ -28,13 +28,13 @@ function theme(P, plates) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(260, 24, 32), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, depthWrite: false, fog: false })); sky.renderOrder = -10; g.add(sky);
   const far = new THREE.Mesh(new THREE.CircleGeometry(150, 40), g.farMat = new THREE.MeshBasicMaterial({ color: P.ground[0] })); g.farBase = new THREE.Color(P.ground[0]); far.rotation.x = -Math.PI / 2; far.position.y = -.12; g.add(far);
   const L = new Geo(3);
-  for (let x = -27; x <= 27; x++) for (let z = -27; z <= 27; z++) { if (Math.hypot(x, z) > 27.5) continue; let li = 1; for (const [tx, tz, s] of TREES) if (Math.hypot(x - tx - s * 9, z - tz + s * 6) < s * 13) li = .8; L.flat(x, 0, z, 1, 1, P.ground[Math.floor(R() * 3)], li); }
+  for (let x = -27; x <= 27; x++) for (let z = -27; z <= 27; z++) { if (Math.hypot(x, z) > 27.5) continue; let li = 1; for (const [tx, tz, s] of TREES) if (Math.hypot(x - tx - s * 9, z - tz + s * 6) < s * 13) li = .8; for (const [sx, sz, r] of SHADOWS) if (Math.hypot(x - sx, z - sz) < r) li = .8; L.flat(x, 0, z, 1, 1, P.ground[Math.floor(R() * 3)], li); }
   // hills all the way around
   [[46, 5, 3, 0], [68, 11, 4.5, 1], [100, 22, 8, 2]].forEach(([D, hh, w, k], j) => { const n = Math.round(Math.PI * 2 * D / w); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, u = a * (3 + j), h = Math.max(w * .5, Math.round(hh * (.55 + .3 * Math.sin(u + j * 2.1) + .22 * Math.sin(u * 2 + 1 + j)) / w * 2) * w / 2), p = [Math.sin(a) * D, h / 2 - 1.5, -Math.cos(a) * D], r = [0, -a, 0]; L.box(p, [w * 1.12, h + 3, w], P.hills[k], { r, skip: 'db', vary: .02 }); if (j === 2 && h > 15) L.box([p[0], h + 1, p[2]], [w * 1.12, 2.4, w], P.snow, { r, skip: 'db', vary: 0 }); } });
   const clouds = new THREE.Group(); g.add(clouds); g.clouds = clouds; g.cloudMat = new THREE.MeshBasicMaterial({ color: P.cloud, fog: false }); g.cloudBase = new THREE.Color(P.cloud);
   const cl = (a, y, k) => [[0, 0, 15, 4], [-3, 3, 8, 3], [4, 2.6, 6, 3], [1, -2.6, 20, 2.2]].forEach(([x, b, w, h]) => { const e = a + x * k / 120; const m = new THREE.Mesh(new THREE.BoxGeometry(w * k, h * k, 3), g.cloudMat); m.position.set(Math.sin(e) * 120, y + b * k, -Math.cos(e) * 120); m.rotation.y = -e; clouds.add(m); });
   [[-.34, 33, 1], [.15, 44, 1.2], [.52, 31, .9], [-1.3, 40, 1.2], [1.6, 36, 1], [2.7, 42, 1.3], [-2.4, 34, 1]].forEach((c) => cl(...c));
-  TREES.forEach(([x, z, s, k]) => tree(L, [x, 0, z], s, SHAPES[k][0], SHAPES[k][1], k ? P.b : P.a));
+  yard(L, P); TREES.forEach(([x, z, s, k]) => tree(L, [x, 0, z], s, SHAPES[k][0], SHAPES[k][1], k ? P.b : P.a));
   if (plates) TRAPS.forEach(([x, , z]) => { L.box([x, .42, z], [1.5, .85, 1], '#4a4f7a').box([x, .95, z], [1.75, .2, 1.25], '#ffcf4a').box([x, .62, z + .51], [.9, .3, .02], '#1b1d33', { vary: 0 }); });
   // a shooting stand within arm's reach: the closer things are, the stronger the depth
   L.box([0, .93, -1.02], [2.7, .07, .16], '#b98350').box([0, .52, -1.04], [2.6, .06, .07], '#a06c3e'); for (const x of [-1.28, 1.28]) L.box([x, .46, -1.04], [.1, .92, .1], '#8d5c34').box([x, .46, -.1], [.1, .92, .1], '#8d5c34').box([x, .93, -.5], [.13, .07, 1.0], '#b98350');
@@ -43,8 +43,8 @@ function theme(P, plates) {
   g.add(solid(L.build(), land));
   // tall grass that the ducks burst out of
   const W = new Geo(6), c = () => P.grass[Math.floor(R() * R() * 4)];
-  for (let i = 0; i < 1450; i++) { const front = i < 1050, a = front ? (R() - .5) * 2.5 : 1.25 + R() * 3.78, row = i % 5, d = 4.9 + row * .72 + R() * .55, h = (.26 + row * .2) * (.75 + R() * .6); W.box([Math.sin(a) * d, h / 2, -Math.cos(a) * d], [.1, h, .1], c(), { r: [0, -a + (R() - .5) * .5, (R() - .5) * .3], skip: 'db', vary: .05 }); }
-  for (let i = 0; i < 300; i++) { const a = R() * 6.283, d = 1.6 + R() * 5.4, h = .14 + R() * .22; W.box([Math.sin(a) * d, h / 2, -Math.cos(a) * d], [.07, h, .07], c(), { r: [0, -a, 0], skip: 'db', vary: .05 }); }
+  for (let i = 0; i < 1450; i++) { const front = i < 1050, a = front ? (R() - .5) * 2.5 : 1.25 + R() * 3.78, row = i % 5, d = 4.9 + row * .72 + R() * .55, h = (.26 + row * .2) * (.75 + R() * .6), hide = !front && clear(Math.sin(a) * d, -Math.cos(a) * d); W.box([Math.sin(a) * d, h / 2, -Math.cos(a) * d], hide ? [0, 0, 0] : [.1, h, .1], c(), { r: [0, -a + (R() - .5) * .5, (R() - .5) * .3], skip: hide ? 'rludfb' : 'db', vary: .05 }); }
+  for (let i = 0; i < 300; i++) { const a = R() * 6.283, d = 1.6 + R() * 5.4, h = .14 + R() * .22, hide = wet(Math.sin(a) * d, -Math.cos(a) * d, .6); W.box([Math.sin(a) * d, h / 2, -Math.cos(a) * d], [.07, h, .07], c(), { r: [0, -a, 0], skip: hide ? 'rludfb' : 'db', vary: .05 }); }
   g.add(solid(W.build(), grassMat)); return g;
 }
 export const TRAPS = [[-4.1, 1.0, -5.5], [4.1, 1.0, -5.5]];
@@ -53,7 +53,7 @@ export class World {
     const R = rng(12), S = new Geo(5); for (let i = 0; i < 260; i++) { const a = R() * 6.283, e = .12 + R() * 1.35, d = 230, k = .7 + R() * R() * 2; S.box([Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, -Math.cos(a) * Math.cos(e) * d], [k, k, k], R() > .8 ? '#ffdcb0' : '#ffffff', { r: [0, -a, 0], skip: 'dblru', vary: 0 }); }
     this.starMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0, depthWrite: false }); this.stars = solid(S.build(), this.starMat); this.stars.renderOrder = -9; scene.add(this.stars);
     this.orbMat = new THREE.MeshBasicMaterial({ fog: false, depthWrite: false }); this.orb = new THREE.Group(); for (const [w, h] of [[16, 24], [24, 16], [20, 20]]) this.orb.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.orbMat)); this.orb.children.forEach((m) => { m.renderOrder = -8; }); scene.add(this.orb);
-    const c = (n) => new THREE.Color(n); this.now = { sky: [c(), c(), c(), c()], tint: c(), orb: c(), h: 60, star: 0 }; this.k = 1; this.theme('ducks'); }
+    const c = (n) => new THREE.Color(n); this.now = { sky: [c(), c(), c(), c()], tint: c(), orb: c(), h: 60, star: 0 }; this.k = 1; this.life = new Life(scene, land); this.theme('ducks'); }
   /** Moves the light to the hour that belongs to this round. */
   hour(round, quick = false) { const L = HOURS[this.name], w = L[Math.floor((round - 1) / 2) % L.length]; this.goal = { sky: w[0].map((n) => new THREE.Color(n)), tint: new THREE.Color(w[1]), orb: new THREE.Color(w[2]), h: w[3], star: w[4] }; this.k = 0; if (quick) this.light(1); }
   light(f) {
@@ -61,5 +61,5 @@ export class World {
     g.bands(a.sky); land.color.copy(a.tint); grassMat.color.copy(a.tint); g.farMat.color.copy(g.farBase).multiply(a.tint); g.cloudMat.color.copy(g.cloudBase).multiply(a.tint); this.fog.color.copy(a.sky[2]); this.orbMat.color.copy(a.orb); this.starMat.opacity = a.star; this.stars.visible = a.star > .02; this.orb.position.set(-70, a.h * 1.9, -190); this.orb.lookAt(0, 1.6, 0);
   }
   theme(n) { for (const k in this.set) this.set[k].visible = k === n; this.name = n; this.hour(1, true); }
-  update(t, dt = 0) { sway.value = t; this.set[this.name].clouds.rotation.y = t * .004; if (this.k < 1) { this.k += dt / 2.2; this.light(this.k >= 1 ? 1 : Math.min(1, dt * 2.6)); } }
+  update(t, dt = 0) { sway.value = t; this.set[this.name].clouds.rotation.y = t * .004; this.life.update(t, dt, this.now.star); if (this.k < 1) { this.k += dt / 2.2; this.light(this.k >= 1 ? 1 : Math.min(1, dt * 2.6)); } }
 }

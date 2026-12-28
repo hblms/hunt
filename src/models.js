@@ -31,6 +31,11 @@ export function makeDuck(kind) {
   const g = new THREE.Group(), q = duckGeo[kind], tilt = new THREE.Group(), l = solid(q.l), r = solid(q.r); tilt.add(solid(q.body), l, r); l.position.set(0, .1, 3 * DS); r.position.set(0, .1, -3 * DS); g.add(tilt);
   g.tilt = tilt; g.flap = (a) => { l.rotation.x = -a; r.rotation.x = a; }; g.colors = ['#ffffff', DUCKS[kind].back, '#ffe9b8', DUCKS[kind].head, '#ffffff', DUCKS[kind].wing]; return g;
 }
+/** A duck sitting on the water with its wings folded, in one piece. */
+export function swimmer(kind) {
+  const q = duckGeo[kind], pos = [], col = [], idx = [], v = new THREE.Vector3(); for (const [geo, z, a] of [[q.body, 0, 0], [q.l, 3.2 * DS, 1.42], [q.r, -3.2 * DS, -1.42]]) { const b = pos.length / 3, p = geo.attributes.position, c = geo.attributes.color; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (a) { v.x -= .08; v.multiplyScalar(.72); v.applyAxisAngle(new THREE.Vector3(1, 0, 0), a); v.y += .14; v.z += z; } pos.push(v.x, v.y, v.z); col.push(c.getX(i), c.getY(i), c.getZ(i)); } for (const i of geo.index.array) idx.push(i + b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
 const PLATES = { plate: ['#26222a', '#ff6f1f', '#ff8433', '#ffa95c'], gold: ['#8a5a00', '#ffc21f', '#ffdc3a', '#fff3b0'], rabbit: ['#ffffff', '#3f7fd6', '#6fb8ff', '#ffffff'], tower: ['#26222a', '#e23d6d', '#ff6f91', '#ffd0dc'] };
 const plateGeo = {}; for (const k in PLATES) { const c = PLATES[k]; plateGeo[k] = new Geo(2).vox((x, y, z) => { const r = Math.hypot(x, z); if (y === 0 && r <= 6.4) return r > 5 ? c[0] : c[1]; if (y === 1 && r <= 4.6) return c[2]; if (y === 2 && r <= 2.4) return c[3]; }, [-7, 7, 0, 2, -7, 7], .078).build(); }
 export function makePlate(kind = 'plate') { const g = new THREE.Group(), m = solid(plateGeo[kind]); g.add(m); g.spin = m; g.colors = [...PLATES[kind]]; return g; }
