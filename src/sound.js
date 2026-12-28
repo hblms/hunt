@@ -1,8 +1,9 @@
 // Every sound here is made on the spot; there are no recordings.
 export class Sound {
-  constructor() { this.ctx = null; }
+  constructor() { this.ctx = null; this.vol = .8; }
+  volume(v) { this.vol = v; if (this.main) this.main.gain.value = v; }
   start() {
-    if (this.ctx) { this.ctx.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A(); this.out = c.createDynamicsCompressor(); this.out.connect(c.destination); this.main = c.createGain(); this.main.gain.value = .8; this.main.connect(this.out);
+    if (this.ctx) { this.ctx.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A(); this.out = c.createDynamicsCompressor(); this.out.connect(c.destination); this.main = c.createGain(); this.main.gain.value = this.vol; this.main.connect(this.out);
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   listen(p, f) { const l = this.ctx?.listener; if (!l) return; if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); } }
