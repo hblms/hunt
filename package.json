@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --format=iife --legal-comments=eof --outfile=game.js",
-    "test": "node test/flat.mjs bDucks && node test/flat.mjs bPlates && node test/quest.mjs"
+    "test": "node test/flat.mjs bDucks && node test/flat.mjs bPlates && node test/quest.mjs && node test/beach.mjs && node test/beachvr.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

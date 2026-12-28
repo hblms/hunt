@@ -17,7 +17,7 @@ const num = (n) => n.toLocaleString('en-US');
 
 export class Game {
   constructor({ scene, world, fx, sound }) {
-    Object.assign(this, { scene, world, fx, sound }); this.state = 'menu'; this.mode = 'ducks'; this.targets = []; this.jobs = []; this.shells = 2; this.score = 0; this.round = 1; this.results = []; this.vr = false; this.eye = new THREE.Vector3(0, 1.66, 0); this.time = 0; this.birds = 3; this.level = has('level') ? store.get('level') : 1; this.volume = store.get('volume'); this.players = clamp(store.get('players'), 1, 4); this.cup = null; sound.volume(...SOUND[this.volume].slice(1));
+    Object.assign(this, { scene, world, fx, sound }); Board.paint = world.place.M.paint; this.state = 'menu'; this.mode = 'ducks'; this.targets = []; this.jobs = []; this.shells = 2; this.score = 0; this.round = 1; this.results = []; this.vr = false; this.eye = new THREE.Vector3(0, 1.66, 0); this.time = 0; this.birds = 3; this.level = has('level') ? store.get('level') : 1; this.volume = store.get('volume'); this.players = clamp(store.get('players'), 1, 4); this.cup = null; sound.volume(...SOUND[this.volume].slice(1));
     const add = (b, p, ry = 0, rx = 0) => { b.position.set(...p); b.rotation.set(rx, ry, 0, 'YXZ'); scene.add(b); return b; };
     this.panel = add(new Board(400, 72, .0095), [-1.02, .98, -4.3], 0, -.2);
     this.title = add(new Board(300, 80, .0165, { posts: 0 }), [0, 3.3, -6.6]).draw((p) => { p.text('ציד בקוביות', 150, 28, 48, Y); p.text('יורים במשחק שרוצים', 150, 64, 23, W); });
@@ -35,7 +35,7 @@ export class Game {
     this.beach = new Beach(this); this.menu();
   }
   /** Moves the player to another place. */
-  go(n) { const sea = n === 'beach'; this.world.theme(n); for (const f of this.flies) f.m.visible = !sea; this.fx.floor = sea ? -2.55 : .06; this.beach.visible(sea); }
+  go(n) { const sea = n === 'beach'; this.world.theme(n); for (const f of this.flies) f.m.visible = !sea; this.fx.floor = sea ? -2.55 : .06; this.fx.real = sea ? this.beach.blast : null; this.sound.real = sea; this.beaver.visible = !sea; for (const b of [this.big, this.bAgain, this.bMenu, this.bNext]) b.real(sea); this.beach.visible(sea); }
   team() { return TEAM[this.cup.who]; }
   options() { const o = (b, a, v) => b.draw((p) => { p.text(a, 162, 23, 22, W, { align: 'right' }); p.text(v, 10, 23, v.length > 7 ? 20 : 24, Y, { align: 'left' }); }); o(this.oPlayers, 'משתתפים', String(this.players)); o(this.oLevel, 'רמה', LEVELS[this.level].name); o(this.oSound, 'קול', SOUND[this.volume][0]); }
   key(m = this.mode) { return this.level === 1 ? m : `${m}-${this.level}`; }

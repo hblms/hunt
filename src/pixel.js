@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { Geo, solid } from './vox.js';
+import { Kit } from './real/kit.js';
+
+// calmer colours for the beach
+const CALM = { '#ffe14a': '#f1d489', '#8fe14f': '#a9cc83', '#ff7a3a': '#e8955c', '#ffffff': '#f1ecdc', '#ff5a43': '#e2654c', '#50505e': '#3a3f3a', '#6fb8ff': '#8fbbe0' };
 
 export const loadFont = () => Promise.all([document.fonts.load('800 24px Assistant', 'אבג'), document.fonts.load('800 24px Assistant', '0123')]);
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
@@ -14,18 +18,20 @@ function glyph(t, px, col, dir = 'ltr') {
 
 /** A low-resolution canvas shown with hard pixels. */
 export class Pix {
-  constructor(w, h, scale, { overlay = false } = {}) {
-    this.w = w; this.h = h; this.cv = document.createElement('canvas'); this.cv.width = w; this.cv.height = h; this.g = this.cv.getContext('2d');
-    this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.magFilter = THREE.NearestFilter; this.tex.minFilter = THREE.LinearMipmapLinearFilter; this.tex.anisotropy = 4;
+  constructor(w, h, scale, { overlay = false, k = 1 } = {}) {
+    this.k = k;
+    this.w = w; this.h = h; this.cv = document.createElement('canvas'); this.cv.width = Math.round(w * k); this.cv.height = Math.round(h * k); this.g = this.cv.getContext('2d'); if (k > 1) this.g.scale(this.cv.width / w, this.cv.height / h);
+    this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.magFilter = k > 1 ? THREE.LinearFilter : THREE.NearestFilter; this.tex.minFilter = THREE.LinearMipmapLinearFilter; this.tex.anisotropy = 4;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * scale, h * scale), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: !overlay, depthWrite: false, fog: false })); if (overlay) this.mesh.renderOrder = 20;
   }
   draw(fn) { this.g.clearRect(0, 0, this.w, this.h); fn(this); this.tex.needsUpdate = true; return this; }
   text(t, x, y, px, col, { align = 'center', dir = 'rtl', outline } = {}) {
+    if (this.k > 1) { const g = this.g; g.font = `700 ${px * .94}px Assistant, sans-serif`; g.direction = dir; g.textAlign = align; g.textBaseline = 'middle'; if (outline) { g.lineJoin = 'round'; g.lineWidth = px * .16; g.strokeStyle = 'rgba(20,18,14,.8)'; g.strokeText(t, x, y + px * .04); } g.fillStyle = CALM[col] || col; g.fillText(t, x, y + px * .04); return this; }
     if (outline) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1]]) this.text(t, x + a, y + b, px, outline, { align, dir });
     if (/^[\d,+]+$/.test(t)) { const G = [...t].map((c) => glyph(c, px, col)), w = G.reduce((a, c) => a + c.adv, 0); let at = Math.round(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x); for (const c of G) { this.g.drawImage(c, at - c.pad, Math.round(y - c.height / 2)); at += c.adv; } return this; }
     const c = glyph(t, px, col, dir), w = c.adv; this.g.drawImage(c, Math.round(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x) - c.pad, Math.round(y - c.height / 2)); return this;
   }
-  rect(x, y, w, h, col) { this.g.fillStyle = col; this.g.fillRect(x, y, w, h); return this; }
+  rect(x, y, w, h, col) { this.g.fillStyle = this.k > 1 ? CALM[col] || col : col; this.g.fillRect(x, y, w, h); return this; }
   icon(rows, x, y, col, k = 1) { this.g.fillStyle = col; rows.forEach((r, b) => [...r].forEach((v, a) => v === '#' && this.g.fillRect(x + a * k, y + b * k, k, k))); return this; }
 }
 
@@ -35,9 +41,14 @@ export class Board extends THREE.Group {
     super(); this.half = [w * scale / 2 + .07, h * scale / 2 + .07]; const W = w * scale, H = h * scale, g = new Geo(4);
     g.box([0, 0, -.06], [W + .14, H + .14, .1], frame, { vary: 0 }).box([0, 0, -.045], [W + .03, H + .03, .1], back, { vary: 0 });
     if (posts) for (const k of [-1, 1]) g.box([k * W * .38, -H / 2 - posts / 2, -.09], [.14, posts, .1], '#74432a');
-    this.add(solid(g.build())); this.pix = new Pix(w, h, scale); this.pix.mesh.position.z = .012; this.add(this.pix.mesh); this.base = null; this.t = 0;
+    this.wood = solid(g.build()); this.args = [w, h, scale, posts]; this.add(this.wood); this.pix = new Pix(w, h, scale); this.pix.mesh.position.z = .012; this.add(this.pix.mesh); this.base = null; this.t = 0;
   }
-  draw(fn) { this.pix.draw(fn); return this; }
+  draw(fn) { this.fn = fn; this.pix.draw(fn); return this; }
+  /** On the beach the same sign is a painted steel plate with smooth letters. */
+  real(on) {
+    if (on === !!this.isReal) return; this.isReal = on; if (on && !this.plate) { const [w, h, s, posts] = this.args, W = w * s, H = h * s, k = new Kit(6), e = Math.min(.035, H * .09); k.b(W + e * 3.2, H + e * 3.2, .05, '#4a5138', [0, 0, -.045], [0, 0, 0], { b: .012 }).b(W + e * .9, H + e * .9, .05, '#1d211c', [0, 0, -.028], [0, 0, 0], { b: .008 }); for (const x of [-1, 1]) for (const y of [-1, 1]) k.c(e * .36, e * .36, .02, '#8d9184', [x * (W / 2 + e * .95), y * (H / 2 + e * .95), -.016], [Math.PI / 2, 0, 0], { n: 10 }); if (posts) for (const x of [-1, 1]) k.b(.07, posts + .1, .06, '#3f4538', [x * W * .38, -H / 2 - posts / 2, -.08], [0, 0, 0], { b: .01 }); this.plate = new THREE.Mesh(k.build(), Board.paint); this.fine = new Pix(w, h, s, { k: Math.min(3.2, 1100 / w) }); this.fine.mesh.position.z = .003; this.add(this.plate, this.fine.mesh); this.crude = this.pix; }
+    if (!this.plate) return; this.wood.visible = this.crude.mesh.visible = !on; this.plate.visible = this.fine.mesh.visible = on; this.pix = on ? this.fine : this.crude; if (this.fn) this.pix.draw(this.fn);
+  }
   /** Distance along the ray where it meets the sign, or -1. */
   hit(origin, dir, extra = .1) {
     if (!this.visible) return -1; this.updateWorldMatrix(true, false); const inv = Board.m.copy(this.matrixWorld).invert(), o = Board.o.copy(origin).applyMatrix4(inv), d = Board.d.copy(dir).transformDirection(inv);
