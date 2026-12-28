@@ -24,14 +24,14 @@ function boot() {
   const buzz = (c, v, ms) => { const h = c?.src?.gamepad?.hapticActuators?.[0]; try { h?.pulse?.(v, ms)?.catch?.(() => {}); } catch { /* no vibration */ } };
   function reload() { if (st.loading > 0 || game.shells >= 2) return; st.loading = .5; st.dry = 0; sound.open(); buzz(main, .35, 40); }
   function fire() {
-    if (st.cool > 0 || st.loading > 0) return; if (game.shells <= 0) { st.dry++; sound.empty(); buzz(main, .2, 20); if (!inVR || st.dry >= 3) reload(); return; }
+    if (st.cool > 0 || st.loading > 0 || game.hold > 0) return; if (game.shells <= 0) { st.dry++; sound.empty(); buzz(main, .2, 20); if (!inVR || st.dry >= 3) reload(); return; }
     if (game.state !== 'play') game.shells = 3; st.cool = .24; st.kick = 1; st.flash = .05; sound.shot(); buzz(main, 1, 90); if (held) buzz(other(), .7, 70); const m = gun.localToWorld(gun.muzzle.clone()); for (let i = 0; i < 9; i++) fx.add(m, aim.d.clone().multiplyScalar(34).add(V().randomDirection().multiplyScalar(1.3)), .05, '#fff0b0', .22, 0); for (let i = 0; i < 7; i++) fx.add(m, aim.d.clone().multiplyScalar(2 + Math.random() * 3).add(V().randomDirection().multiplyScalar(.7)), .035 + Math.random() * .03, i % 2 ? '#ffffff' : '#d8d8e0', .5, -.6); if (game.shoot(aim.o, aim.d)) { if (game.state === 'play') st.mark = .22; sound.pling(); setTimeout(() => buzz(main, .8, 60), 120); }
   }
 
   // ---- headset controllers
   let inVR = false, main = null, held = false, paused = false; const hands = [0, 1].map((i) => { const ray = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i), c = { ray, grip, src: null, sq: false, btn: {} }; rig.add(ray, grip);
     ray.addEventListener('connected', (e) => { c.src = e.data; if (!main || (e.data.handedness === load('hand', 'right') && !st.chosen)) main = c; }); ray.addEventListener('disconnected', () => { c.src = null; c.sq = false; if (main === c) main = hands.find((h) => h.src) || null; });
-    ray.addEventListener('selectstart', () => { if (paused) return; if (main !== c && !held) { main = c; st.chosen = true; save('hand', c.src?.handedness || 'right'); aim.fresh = false; buzz(c, .4, 40); return; } if (main === c) fire(); }); ray.addEventListener('squeezestart', () => { c.sq = true; if (main === c) reload(); }); ray.addEventListener('squeezeend', () => { c.sq = false; }); return c; });
+    ray.addEventListener('selectstart', () => { if (paused) return; if (main !== c && !held && game.live) return; if (main !== c && !held) { main = c; st.chosen = true; save('hand', c.src?.handedness || 'right'); aim.fresh = false; buzz(c, .4, 40); return; } if (main === c) fire(); }); ray.addEventListener('squeezestart', () => { c.sq = true; if (main === c) reload(); }); ray.addEventListener('squeezeend', () => { c.sq = false; }); return c; });
   const other = () => hands.find((h) => h !== main && h.src);
   const wp = V(), wq = new THREE.Quaternion(), op = V(), fw = V(), up = V(), mx = new THREE.Matrix4();
   function vrAim(dt) {
@@ -41,13 +41,13 @@ function boot() {
     if (st.pitch) { wq.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), held ? 0 : st.pitch)); }
     const k = held ? 1 - Math.exp(-dt * 26) : 1 - Math.exp(-dt * 45); if (aim.fresh) { aim.q.slerp(wq, k); aim.pos.copy(wp); } else { aim.q.copy(wq); aim.pos.copy(wp); aim.fresh = true; } aim.d.set(0, 0, -1).applyQuaternion(aim.q); aim.o.copy(aim.pos).addScaledVector(up.set(0, 1, 0).applyQuaternion(aim.q), .03);
     if (aim.d.y < -.62 && game.shells < 2) reload();
-    for (const h of hands) { const bt = h.src?.gamepad?.buttons; if (!bt) continue; const a = !!bt[4]?.pressed, y = !!bt[5]?.pressed; if (a && !h.btn.a && h === main) reload(); if (y && !h.btn.y && game.state !== 'menu') { sound.close(); game.menu(); } h.btn.a = a; h.btn.y = y; const s = h === main ? h.src.gamepad.axes[3] || 0 : 0; if (Math.abs(s) > .7 && !h.btn.s) { st.pitch = Math.max(-.6, Math.min(.6, st.pitch - Math.sign(s) * .035)); save('pitch', st.pitch); buzz(h, .3, 20); } h.btn.s = Math.abs(s) > .4; }
+    for (const h of hands) { const bt = h.src?.gamepad?.buttons; if (!bt) continue; const a = !!bt[4]?.pressed, y = !!bt[5]?.pressed; if (a && !h.btn.a && h === main) reload(); if (y && !h.btn.y && game.state !== 'menu') { sound.close(); game.menu(); } h.btn.a = a; h.btn.y = y; const s = h === main ? h.src.gamepad.axes[3] || 0 : 0; if (Math.abs(s) > .7 && !h.btn.s) { st.pitch = Math.max(-.6, Math.min(.6, st.pitch - Math.sign(s) * .035)); save('pitch', st.pitch); buzz(h, .3, 20); } h.btn.s = Math.abs(s) > .4; const c = !!bt[3]?.pressed; if (c && !h.btn.c) { settle = .01; buzz(h, .5, 40); } h.btn.c = c; }
   }
   const clampLen = (l) => Math.min(.34, Math.max(.2, l));
 
   // ---- facing forward, and lifting the view for whoever is sitting
   let settle = 0; const recenter = (frame) => { const p = frame?.getViewerPose(renderer.xr.getReferenceSpace()); if (!p) return false; const q = p.transform.orientation, h = p.transform.position, f = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)), a = Math.atan2(-f.x, -f.z); rig.rotation.y = -a; const r = new THREE.Vector3(h.x, 0, h.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -a); rig.position.set(-r.x, Math.min(.75, Math.max(0, 1.6 - h.y)), -r.z); return true; };
-  renderer.xr.addEventListener('sessionstart', () => { inVR = game.vr = true; settle = .5; aim.fresh = false; document.body.classList.add('playing'); game.menu(); const rs = renderer.xr.getReferenceSpace(); rs?.addEventListener?.('reset', () => { settle = .15; }); const s = renderer.xr.getSession(); paused = false; s.addEventListener('visibilitychange', () => { paused = s.visibilityState !== 'visible'; }); });
+  renderer.xr.addEventListener('sessionstart', () => { inVR = game.vr = true; settle = .5; aim.fresh = false; document.body.classList.add('playing'); game.menu(); const rs = renderer.xr.getReferenceSpace(); rs?.addEventListener?.('reset', () => { settle = .15; }); const s = renderer.xr.getSession(); paused = false; s.addEventListener('visibilitychange', () => { const p = s.visibilityState !== 'visible'; if (paused && !p) game.comeBack(); paused = p; }); });
   renderer.xr.addEventListener('sessionend', () => { inVR = game.vr = false; held = paused = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); off.visible = false; gun.visible = true; document.body.classList.remove('playing'); game.menu(); size(); });
 
   // ---- without a headset: the mouse, or a finger
@@ -60,7 +60,7 @@ function boot() {
   addEventListener('pointermove', point); renderer.domElement.addEventListener('pointerdown', (e) => { if (inVR || !document.body.classList.contains('playing')) return; point(e); flatAim(0); if (e.button === 2) reload(); else fire(); }); addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('keydown', (e) => { if (e.code === 'KeyR') reload(); if (e.code === 'Escape' && !inVR) { if (game.state === 'menu') document.body.classList.remove('playing'); else game.menu(); } });
   const size = () => { if (inVR) return; cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 92 : 68; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', size); size();
-  addEventListener('visibilitychange', () => { if (!inVR) paused = document.hidden; });
+  addEventListener('visibilitychange', () => { if (inVR) return; if (paused && !document.hidden) game.comeBack(); paused = document.hidden; });
 
   // ---- every frame
   const eye = V(), ef = V(); let last = 0; const pace = { n: 0, t: 0, step: 0 };
@@ -70,7 +70,7 @@ function boot() {
     const dt = Math.min(.05, (now - last) / 1000 || 0); if (inVR && !paused) keepUp(now - last); last = now; if (inVR && settle > 0 && (settle -= dt) <= 0 && !recenter(frame)) settle = .1; rig.updateMatrixWorld(true); if (inVR) vrAim(dt); else flatAim(dt);
     if (game.level === 0 && game.shells <= 0 && st.loading <= 0) { if ((st.rest = (st.rest || 0) + dt) > .35) { st.rest = 0; reload(); } } else st.rest = 0; st.cool -= dt; st.flash -= dt; st.kick = Math.max(0, st.kick - dt * 5.5); if (st.loading > 0) { const was = st.loading; st.loading -= dt; if (was > .2 && st.loading <= .2) { sound.close(); buzz(main, .5, 40); } if (st.loading <= 0) game.reload(); } const open = st.loading > 0 ? Math.sin(Math.min(1, (.5 - st.loading) / .5) * Math.PI) : 0;
     gun.position.copy(aim.pos); gun.quaternion.copy(aim.q); gun.translateZ(st.kick * .07); gun.rotateX(st.kick * st.kick * .2); gun.hinge.rotation.x = -open * .75; gun.flash.visible = st.flash > 0; gun.flash.rotation.z = now;
-    cam.getWorldPosition(eye); cam.getWorldDirection(ef); game.eye.copy(eye); sound.listen(eye, ef); dot.visible = gun.visible && inVR; if (dot.visible) { dot.position.copy(aim.o).addScaledVector(aim.d, 11); dot.lookAt(eye); st.mark -= dt; const hot = st.mark > 0; dot.material.color.set(hot ? '#ff7a3a' : '#ffffff'); dot.scale.setScalar(hot ? 1.9 : 1); if (hot) dot.rotateZ(Math.PI / 4); }
+    cam.getWorldPosition(eye); cam.getWorldDirection(ef); game.eye.copy(eye); sound.listen(eye, ef); dot.visible = gun.visible && inVR; if (dot.visible) { st.far = 1 / THREE.MathUtils.damp(1 / (st.far || 11), 1 / game.depth(aim.o, aim.d), 18, dt); dot.position.copy(aim.o).addScaledVector(aim.d, st.far); dot.lookAt(eye); st.mark -= dt; const hot = st.mark > 0; dot.material.color.set(hot ? '#ff7a3a' : '#ffffff'); dot.scale.setScalar((hot ? 1.9 : 1) * st.far / 11); if (hot) dot.rotateZ(Math.PI / 4); }
     const empty = game.shells <= 0 && st.loading <= 0 && gun.visible; if (tip.vr !== inVR) { tip.vr = inVR; tip.draw((p) => p.text(inVR ? 'קנה למטה = טעינה' : 'לחיצה = טעינה', 125, 19, 28, '#ffe14a', { outline: '#16161c' })); } tip.mesh.visible = empty; if (empty) { tip.mesh.position.copy(gun.position).addScaledVector(aim.d, .3); tip.mesh.position.y += .1; tip.mesh.lookAt(eye); }
     if (!paused) { world.update(now / 1000, dt); sound.play(game.state === 'play' ? 1 : 0); for (let i = window.hunt?.speed || 1; i > 0; i--) game.update(dt); fx.update(dt, eye); } renderer.render(scene, cam);
   });
