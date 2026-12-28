@@ -63,4 +63,6 @@ export function makeGun() {
   const flash = solid(new Geo().box([0, 0, 0], [.13, .13, .13], '#fff6c8', O).box([0, 0, -.12], [.08, .08, .16], '#ffd24a', O).box([.09, 0, 0], [.08, .05, .05], '#ff9a2e', O).box([-.09, 0, 0], [.08, .05, .05], '#ff9a2e', O).box([0, .09, 0], [.05, .08, .05], '#ff9a2e', O).build()); flash.position.set(0, .015, -.82); flash.visible = false; g.add(flash);
   g.hinge = pivot; g.flash = flash; g.muzzle = new THREE.Vector3(0, .015, -.75); return g;
 }
+const wingGeo = ['#ff8a3c', '#6fb8ff', '#ffe14a'].map((c) => new Geo().box([.03, 0, 0], [.06, .006, .07], c, { vary: 0 }).box([.035, .004, .012], [.025, .004, .03], '#ffffff', { vary: 0 }).build());
+export function makeButterfly(i) { const g = new THREE.Group(), a = solid(wingGeo[i % 3]), b = solid(wingGeo[i % 3]); b.rotation.y = Math.PI; const p = new THREE.Group(), q = new THREE.Group(); p.add(a); q.add(b); g.add(p, q, solid(new Geo().box([0, 0, 0], [.012, .012, .07], '#2b2430', { vary: 0 }).build())); g.flap = (v) => { p.rotation.z = v; q.rotation.z = -v; }; return g; }
 export const makeHand = () => solid(new Geo().box([0, 0, 0], [.08, .06, .1], '#f2b38a', { vary: 0 }).box([.045, .012, -.02], [.03, .03, .05], '#e8a47a', { vary: 0 }).box([0, 0, .07], [.09, .08, .05], '#3f7fd6', { vary: 0 }).build());

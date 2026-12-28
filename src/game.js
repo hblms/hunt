@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Board, DUCK, PLATE, SHELL, CROSS } from './pixel.js';
-import { makeDuck, makePlate, makeBeaver, DUCKS } from './models.js';
+import { makeDuck, makePlate, makeBeaver, makeButterfly } from './models.js';
 import { TRAPS } from './world.js';
 
 const PER = 8, SPREAD = .026, rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
@@ -22,11 +22,13 @@ export class Game {
     this.big = add(new Board(320, 150, .0155, { posts: 0 }), [0, 3.1, -6.4]);
     this.bAgain = add(new Board(150, 50, .0155), [1.4, 1.42, -6.1]).draw((p) => p.text('עוד פעם', 75, 25, 28, G)); this.bMenu = add(new Board(150, 50, .0155), [-1.4, 1.42, -6.1]).draw((p) => p.text('תפריט', 75, 25, 28, Y));
     this.beaver = makeBeaver(); this.beaver.position.set(3.7, -2, -8.4); this.beaver.rotation.y = -.4; scene.add(this.beaver); this.beaverT = -1;
+    this.flies = [0, 1, 2, 3].map((i) => { const m = makeButterfly(i); scene.add(m); return { m, s: rnd(0, 50), r: 1.5 + i * .45, a: [-1.05, -.75, .75, 1.05][i] }; });
+    const sm = new THREE.MeshBasicMaterial({ color: '#0c2a12', transparent: true, opacity: .34, depthWrite: false, fog: false }), sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2); this.shades = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(sg, sm); m.visible = false; m.position.y = .03; scene.add(m); return m; }); this.falling = [];
     this.menu();
   }
   after(s, f) { this.jobs.push({ t: s, f }); }
   show(...b) { for (const x of [this.panel, this.title, this.bDucks, this.bPlates, this.help, this.best, this.big, this.bAgain, this.bMenu]) { const on = b.includes(x); if (on && !x.visible) x.t = 0; x.visible = on; } }
-  clear() { for (const t of this.targets) this.scene.remove(t.m); this.targets = []; this.jobs = []; this.beaverT = -1; this.beaver.position.y = -2; }
+  clear() { for (const t of [...this.targets, ...this.falling]) this.scene.remove(t.m); this.targets = []; this.falling = []; this.jobs = []; this.beaverT = -1; this.beaver.position.y = -2; }
   menu() {
     this.clear(); this.state = 'menu'; this.world.theme('ducks'); this.shells = 2; this.show(this.title, this.bDucks, this.bPlates, this.help, this.best);
     this.best.draw((p) => { p.text('השיאים שלך', 95, 20, 24, Y); [['ברווזים', 'ducks', 58], ['צלחות', 'plates', 96]].forEach(([t, k, y]) => { p.text(t, 180, y, 22, G, { align: 'right' }); p.text(num(store.get(k)), 12, y, 24, W, { align: 'left', dir: 'ltr' }); }); });
@@ -45,7 +47,7 @@ export class Game {
   }
   duck() {
     const kind = Math.floor(Math.random() * 3), m = makeDuck(kind), sp = Math.min(3.6 + this.round * .5, 8.5), dir = Math.random() < .5 ? -1 : 1;
-    const t = { type: 'duck', m, a: rnd(-.55, .55), d: rnd(8.4, 9.4), h: .5, va: dir, vh: 1, sp, age: 0, turn: rnd(.7, 1.1), life: Math.max(4.2, 7.6 - this.round * .35), flap: rnd(9, 12), r: .72, p: new THREE.Vector3(), last: null }; this.place(t); this.scene.add(m); this.targets.push(t); this.sound.quack(t.p);
+    const t = { type: 'duck', m, a: rnd(-.55, .55), d: rnd(6, 7.6), vd: rnd(-1, 1), h: .4, va: dir, vh: 1, sp, age: 0, turn: rnd(.7, 1.1), life: Math.max(4.2, 7.6 - this.round * .35), flap: rnd(9, 12), r: .72, p: new THREE.Vector3(), last: null }; this.place(t); this.scene.add(m); this.targets.push(t); this.sound.quack(t.p);
   }
   place(t) { t.p.set(Math.sin(t.a) * t.d, t.h, -Math.cos(t.a) * t.d); t.m.position.copy(t.p); }
   plate(side) {
@@ -53,7 +55,7 @@ export class Game {
     this.targets.push({ type: 'plate', m, p, v, g: 5.6 * k * k, age: 0, r: .5, trail: 0 }); m.position.copy(p); this.scene.add(m); this.sound.fling(p); this.fx.burst(p, ['#ffffff', '#ffcf4a'], 8, 2, { size: .1, life: .5 });
   }
   finish(t, hit) {
-    const i = this.targets.indexOf(t); if (i < 0) return; this.targets.splice(i, 1); this.scene.remove(t.m); this.results.push(hit); if (hit) this.waveHits++; this.waveLeft--; this.drawPanel();
+    const i = this.targets.indexOf(t); if (i < 0) return; this.targets.splice(i, 1); if (hit && t.type === 'duck') { t.fv = new THREE.Vector3(Math.cos(t.m.rotation.y) * 1.2, 2.4, -Math.sin(t.m.rotation.y) * 1.2); t.ft = -.09; this.falling.push(t); } else this.scene.remove(t.m); this.results.push(hit); if (hit) this.waveHits++; this.waveLeft--; this.drawPanel();
     if (this.waveLeft > 0) return; const none = this.waveHits === 0; if (none) this.after(.25, () => { this.beaverT = 0; this.sound.laugh(this.beaver.position); }); this.after(none ? 2.5 : .95, () => this.wave());
   }
   endRound() {
@@ -82,7 +84,7 @@ export class Game {
       const p = o.clone().addScaledVector(d, t); this.fx.burst(p, ['#f7f3e3', '#74432a', Y], 34, 3.4, { life: .8 }); this.sound.smash(p); this.show(); this.jobs = []; this.state = 'wait'; this.after(.45, () => (b === this.bDucks ? this.start('ducks') : b === this.bPlates ? this.start('plates') : b === this.bAgain ? this.start(this.mode) : this.menu())); return true;
     }
     this.shells--; const got = [], v = new THREE.Vector3(); for (const t of this.targets) { v.copy(t.p).sub(o); const l = v.length(); if (v.angleTo(d) < Math.atan(t.r / l) + SPREAD) got.push(t); }
-    for (const t of got) { let pts = 100 + (this.round - 1) * 10; if (t.age < 1.6) pts += 50; if (got.length > 1) pts *= 2; this.score += pts; const p = t.p.clone(); this.fx.burst(p, t.m.colors, t.type === 'duck' ? 46 : 54, t.type === 'duck' ? 3.2 : 5, { g: t.type === 'duck' ? 2.6 : 6, life: 1.2, size: .16 }); this.fx.text(p.add(new THREE.Vector3(0, 1.1, 0)), (got.length > 1 ? 'x2  ' : '') + '+' + pts, got.length > 1 ? O : Y, clamp(p.distanceTo(o) / 11, .8, 2.2)); this.sound[t.type === 'duck' ? 'puff' : 'smash'](t.p); }
+    for (const t of got) { let pts = 100 + (this.round - 1) * 10; if (t.age < 1.6) pts += 50; if (got.length > 1) pts *= 2; this.score += pts; const p = t.p.clone(); this.fx.burst(p, t.m.colors, t.type === 'duck' ? 24 : 54, t.type === 'duck' ? 2.6 : 5, { g: t.type === 'duck' ? 1.6 : 6, life: t.type === 'duck' ? 1.8 : 1.2, size: t.type === 'duck' ? .12 : .16 }); this.fx.text(p.add(new THREE.Vector3(0, 1.1, 0)), (got.length > 1 ? 'x2  ' : '') + '+' + pts, got.length > 1 ? O : Y, clamp(p.distanceTo(o) / 11, .8, 2.2)); this.sound[t.type === 'duck' ? 'puff' : 'smash'](t.p); }
     for (const t of got) this.finish(t, true); if (!got.length) this.drawPanel(); if (this.beaverT >= 0 && v.copy(this.beaver.position).setY(1.4).sub(o).angleTo(d) < .09) { this.beaverT = Math.max(this.beaverT, 1.75); this.fx.burst(v.add(o), ['#9a6238', '#e0b080'], 16, 2.4); }
     return got.length > 0;
   }
@@ -91,13 +93,16 @@ export class Game {
     this.time += dt; for (const j of [...this.jobs]) { j.t -= dt; if (j.t <= 0) { const i = this.jobs.indexOf(j); if (i >= 0) { this.jobs.splice(i, 1); j.f(); } } }
     for (const b of [this.title, this.bDucks, this.bPlates, this.help, this.best, this.big, this.bAgain, this.bMenu]) if (b.visible) { b.t = Math.min(1, b.t + dt * 4); const e = 1 - (1 - b.t) ** 3; b.scale.setScalar(.6 + .4 * e); }
     for (const t of [...this.targets]) { t.age += dt; (t.type === 'duck' ? this.fly : this.arc).call(this, t, dt); }
+    for (const t of [...this.falling]) { t.ft += dt; if (t.ft < 0) continue; t.fv.y -= 9 * dt; t.p.addScaledVector(t.fv, dt); t.m.position.copy(t.p); t.m.rotation.y += dt * 9; t.m.tilt.rotation.z -= dt * 6; t.m.flap(1.1 + Math.sin(t.ft * 40) * .2); if (Math.random() < dt * 16) this.fx.add(t.p, new THREE.Vector3(rnd(-.5, .5), rnd(.2, 1), rnd(-.5, .5)), .07, '#ffffff', 1.6, .7); if (t.p.y < .35) { this.falling.splice(this.falling.indexOf(t), 1); this.scene.remove(t.m); this.fx.burst(t.p, ['#8fe14f', '#ffffff', '#57ba3c'], 16, 2.2, { life: .8 }); this.sound.thud(t.p); } }
+    let k = 0; for (const t of [...this.targets, ...this.falling]) { const m = this.shades[k++]; if (!m) break; m.visible = true; m.position.x = t.p.x; m.position.z = t.p.z; m.scale.setScalar(clamp(1.35 - t.p.y * .07, .5, 1.3)); } while (k < this.shades.length) this.shades[k++].visible = false;
+    for (const f of this.flies) { const q = this.time * .5 + f.s, a = f.a + Math.sin(q) * .5, d = f.r + Math.sin(q * .7) * .4, x = Math.sin(a) * d, z = -Math.cos(a) * d; f.m.rotation.y = Math.atan2(x - f.m.position.x, z - f.m.position.z); f.m.position.set(x, 1.15 + Math.sin(q * 1.9) * .25 + Math.sin(this.time * 9 + f.s) * .02, z); f.m.flap(Math.sin(this.time * 22 + f.s) * .9); }
     if (this.beaverT >= 0) { this.beaverT += dt; const q = this.beaverT, up = clamp(Math.min(q / .22, (2.05 - q) / .22), 0, 1); this.beaver.position.y = -1.6 + up * 2.75 + (q > .25 && q < 1.6 ? Math.abs(Math.sin(q * 20)) * .1 : 0); this.beaver.rotation.z = Math.sin(q * 10) * .05; if (q > 2.05) { this.beaverT = -1; this.beaver.position.y = -2; } }
     if ((this.birds -= dt) < 0) { this.birds = rnd(4, 9); if (this.mode === 'ducks') this.sound.bird(); }
   }
   fly(t, dt) {
     const px = t.p.x, py = t.p.y, pz = t.p.z, out = t.age > t.life;
-    if (out) { t.vh = 1.7; t.va *= 1 - dt; } else if (t.age < .7) t.vh = 1.25; else { if ((t.turn -= dt) < 0) { t.turn = rnd(.5, 1.3); t.va = (Math.random() < .55 ? -Math.sign(t.va || 1) : Math.sign(t.va || 1)) * rnd(.65, 1); t.vh = rnd(-.75, .75); } if (t.a > .85) t.va = -Math.abs(t.va); if (t.a < -.85) t.va = Math.abs(t.va); if (t.h > 7) t.vh = -Math.abs(t.vh) - .1; if (t.h < 2.4) t.vh = Math.abs(t.vh) + .15; }
-    t.ca = THREE.MathUtils.damp(t.ca ?? t.va, t.va, 7, dt); t.ch = THREE.MathUtils.damp(t.ch ?? t.vh, t.vh, 6, dt); t.a += t.ca * t.sp / t.d * dt; t.h += t.ch * t.sp * .75 * dt; t.d = Math.min(13, t.d + dt * .35); this.place(t);
+    if (out) { t.vh = 1.7; t.va *= 1 - dt; } else if (t.age < .7) t.vh = 1.25; else { if ((t.turn -= dt) < 0) { t.turn = rnd(.5, 1.3); t.va = (Math.random() < .55 ? -Math.sign(t.va || 1) : Math.sign(t.va || 1)) * rnd(.65, 1); t.vh = rnd(-.75, .75); t.vd = rnd(-1, 1); } if (t.a > .85) t.va = -Math.abs(t.va); if (t.a < -.85) t.va = Math.abs(t.va); if (t.h > Math.min(7, 1.5 + t.d * .56)) t.vh = -Math.abs(t.vh) - .1; if (t.h < 2.4) t.vh = Math.abs(t.vh) + .15; }
+    t.ca = THREE.MathUtils.damp(t.ca ?? t.va, t.va, 7, dt); t.ch = THREE.MathUtils.damp(t.ch ?? t.vh, t.vh, 6, dt); t.cd = THREE.MathUtils.damp(t.cd ?? 0, t.vd, 3, dt); if (t.d < 5.2) t.vd = Math.abs(t.vd); if (t.d > 11.5) t.vd = -Math.abs(t.vd); t.a += t.ca * t.sp / Math.max(t.d, 8.6) * dt; t.h += t.ch * t.sp * .75 * dt; t.d = clamp(t.d + t.cd * t.sp * .6 * dt, 4.6, 12.5); this.place(t);
     const x = t.p.x - px, y = t.p.y - py, z = t.p.z - pz, f = Math.hypot(x, z); t.yaw = Math.atan2(-z, x); let e = t.yaw - t.m.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); t.m.rotation.y += e * Math.min(1, dt * 12); t.m.tilt.rotation.z = THREE.MathUtils.damp(t.m.tilt.rotation.z, clamp(Math.atan2(y, f), -.7, .9), 8, dt); t.m.flap(Math.sin(t.age * t.flap * 1.9) * .75 + .15);
     if (out && t.h > 11.5) this.finish(t, false);
   }

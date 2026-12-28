@@ -10,7 +10,7 @@ export class Pix {
     this.w = w; this.h = h; this.cv = document.createElement('canvas'); this.cv.width = w; this.cv.height = h; this.g = this.cv.getContext('2d', { willReadFrequently: true });
     this.tmp = document.createElement('canvas'); this.tmp.width = w; this.tmp.height = h; this.q = this.tmp.getContext('2d', { willReadFrequently: true });
     this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.magFilter = THREE.NearestFilter; this.tex.minFilter = THREE.LinearMipmapLinearFilter; this.tex.anisotropy = 4;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * scale, h * scale), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: !overlay, depthWrite: false })); if (overlay) this.mesh.renderOrder = 20;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * scale, h * scale), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: !overlay, depthWrite: false, fog: false })); if (overlay) this.mesh.renderOrder = 20;
   }
   draw(fn) { this.g.clearRect(0, 0, this.w, this.h); fn(this); this.tex.needsUpdate = true; return this; }
   text(t, x, y, px, col, { align = 'center', dir = 'rtl', outline } = {}) {

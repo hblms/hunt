@@ -4,7 +4,7 @@ import { Pix } from './pixel.js';
 const N = 420;
 export class Fx {
   constructor(scene) {
-    this.scene = scene; this.m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), N); this.m.frustumCulled = false; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.m);
+    this.scene = scene; this.m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false }), N); this.m.frustumCulled = false; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.m);
     this.P = Array.from({ length: N }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Vector3(), s: 0, g: 0 })); this.n = 0; this.o = new THREE.Object3D(); this.c = new THREE.Color(); this.zero = new THREE.Matrix4().makeScale(0, 0, 0); this.pop = []; this.cache = new Map();
     for (let i = 0; i < N; i++) { this.m.setMatrixAt(i, this.zero); this.m.setColorAt(i, this.c.set('#fff')); }
   }

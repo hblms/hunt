@@ -18,6 +18,8 @@ export class Sound {
   puff(p) { this.hiss(1800, 500, .25, .5, { p }); this.tone('triangle', 900, 180, .45, .35, { p, when: .04 }); }
   fling(p) { this.hiss(700, 2600, .16, .4, { p, type: 'bandpass' }); this.tone('triangle', 190, 560, .16, .4, { p }); }
   smash(p) { this.hiss(5000, 2600, .16, .8, { p, type: 'highpass' }); for (let i = 0; i < 6; i++) this.tone('triangle', 1700 + Math.random() * 2200, 1200, .05, .22, { p, when: .02 + i * .028 }); }
+  thud(p) { this.tone('sine', 130, 55, .14, .9, { p }); this.hiss(900, 300, .14, .5, { p }); }
+  pling() { this.tone('square', 1320, 1320, .05, .1); this.tone('square', 1760, 1760, .09, .1, { when: .05 }); }
   laugh(p) { [0, .15, .3, .45, .62, .8, 1.0].forEach((w, i) => { const f = [430, 400, 430, 390, 420, 380, 340][i]; this.tone('sawtooth', f, f * .72, .1, .75, { p, when: w, lp: 950 }); this.hiss(1500, 900, .05, .16, { p, when: w }); }); }
   tune(n, gap = .13, vol = .14) { n.forEach((f, i) => f && this.tone('square', f, f, gap * .9, vol, { when: i * gap })); }
   good() { this.tune([523, 659, 784, 659, 880, 1047], .11); }

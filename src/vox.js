@@ -53,5 +53,5 @@ export class Geo {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); g.computeBoundingSphere(); return g;
   }
 }
-export const paint = new THREE.MeshBasicMaterial({ vertexColors: true });
+export const paint = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
 export const solid = (geo, mat = paint) => new THREE.Mesh(geo, mat);
