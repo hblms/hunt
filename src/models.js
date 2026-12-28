@@ -6,6 +6,7 @@ export const DUCKS = [
   { head: '#1f8f5a', chest: '#8a4b2d', back: '#5b4a44', wing: '#3667c9' },
   { head: '#7a3fa0', chest: '#d9b04a', back: '#3d3a52', wing: '#e2574c' },
   { head: '#d2472f', chest: '#f0d9a8', back: '#6f7480', wing: '#2b2f3c' },
+  { head: '#ffdc3a', chest: '#ffb81f', back: '#f7a90c', wing: '#fff3b0' },
 ];
 const DS = .082;
 const duckGeo = DUCKS.map((P, n) => {
@@ -30,8 +31,9 @@ export function makeDuck(kind) {
   const g = new THREE.Group(), q = duckGeo[kind], tilt = new THREE.Group(), l = solid(q.l), r = solid(q.r); tilt.add(solid(q.body), l, r); l.position.set(0, .1, 3 * DS); r.position.set(0, .1, -3 * DS); g.add(tilt);
   g.tilt = tilt; g.flap = (a) => { l.rotation.x = -a; r.rotation.x = a; }; g.colors = ['#ffffff', DUCKS[kind].back, '#ffe9b8', DUCKS[kind].head, '#ffffff', DUCKS[kind].wing]; return g;
 }
-const plateGeo = new Geo(2).vox((x, y, z) => { const r = Math.hypot(x, z); if (y === 0 && r <= 6.4) return r > 5 ? '#26222a' : '#ff6f1f'; if (y === 1 && r <= 4.6) return '#ff8433'; if (y === 2 && r <= 2.4) return '#ffa95c'; }, [-7, 7, 0, 2, -7, 7], .078).build();
-export function makePlate() { const g = new THREE.Group(), m = solid(plateGeo); g.add(m); g.spin = m; g.colors = ['#ff6f1f', '#26222a', '#ff8433', '#ffd9a0']; return g; }
+const PLATES = { plate: ['#26222a', '#ff6f1f', '#ff8433', '#ffa95c'], gold: ['#8a5a00', '#ffc21f', '#ffdc3a', '#fff3b0'], rabbit: ['#ffffff', '#3f7fd6', '#6fb8ff', '#ffffff'], tower: ['#26222a', '#e23d6d', '#ff6f91', '#ffd0dc'] };
+const plateGeo = {}; for (const k in PLATES) { const c = PLATES[k]; plateGeo[k] = new Geo(2).vox((x, y, z) => { const r = Math.hypot(x, z); if (y === 0 && r <= 6.4) return r > 5 ? c[0] : c[1]; if (y === 1 && r <= 4.6) return c[2]; if (y === 2 && r <= 2.4) return c[3]; }, [-7, 7, 0, 2, -7, 7], .078).build(); }
+export function makePlate(kind = 'plate') { const g = new THREE.Group(), m = solid(plateGeo[kind]); g.add(m); g.spin = m; g.colors = [...PLATES[kind]]; return g; }
 
 export const tree = (geo, at, size, blobs, H, cols) => geo.vox((x, y, z, R) => {
   for (const [cx, cy, cz, a, b] of blobs) if (ell(x, y, z, cx, cy, cz, a + (R() - .5) * .9, b, a)) return y < cy - b * .25 ? cols[0] : R() > .72 ? cols[2] : cols[1];

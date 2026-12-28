@@ -10,9 +10,9 @@ export class Fx {
   }
   add(p, v, s, col, life, g = 5) { const i = this.n = (this.n + 1) % N, q = this.P[i]; q.p.copy(p); q.v.copy(v); q.s = s; q.life = q.max = life; q.g = g; q.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); this.m.setColorAt(i, this.c.set(col).multiplyScalar(.8 + Math.random() * .2)); this.m.instanceColor.needsUpdate = true; }
   burst(p, cols, n, speed, { g = 5, size = .13, life = 1 } = {}) { const v = new THREE.Vector3(); for (let i = 0; i < n; i++) { v.randomDirection().multiplyScalar(speed * (.3 + Math.random() * .8)); v.y += speed * .25; this.add(p, v, size * (.4 + Math.random() * .8), cols[i % cols.length], life * (.6 + Math.random() * .7), g); } }
-  text(p, t, col = '#ffe14a', size = 1) {
+  text(p, t, col = '#ffe14a', size = 1, dir = 'ltr') {
     const k = t + col; let x = this.cache.get(k); if (!x) { x = []; this.cache.set(k, x); } let m = x.find((q) => !q.mesh.visible);
-    if (!m) { m = new Pix(150, 34, .034).draw((q) => q.text(t, 75, 17, 25, col, { dir: 'ltr', outline: '#16161c' })); x.push(m); this.scene.add(m.mesh); }
+    if (!m) { m = new Pix(dir === 'rtl' ? 330 : 150, 34, .034).draw((q) => q.text(t, q.w / 2, 17, 25, col, { dir, outline: '#16161c' })); x.push(m); this.scene.add(m.mesh); }
     m.mesh.visible = true; m.mesh.position.copy(p); m.mesh.scale.setScalar(size); m.mesh.renderOrder = 5; this.pop.push({ m: m.mesh, t: 0 });
   }
   update(dt, eye) {

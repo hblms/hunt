@@ -35,9 +35,9 @@ export class Game {
     const L = this.vr ? [['ירי', 'ההדק'], ['טעינה', 'להטות את הקנה למטה'], ['ייצוב', 'לאחוז בקנה עם כפתור הצד'], ['תפריט', 'כפתור B או Y']] : [['ירי', 'לחיצה'], ['טעינה', 'לחיצה כשהרובה ריק'], ['תפריט', 'מקש Esc']];
     this.help.draw((p) => { p.text('איך משחקים', 160, 22, 30, Y); L.forEach(([a, b], i) => { p.text(a, 310, 64 + i * 36, 22, G, { align: 'right' }); p.text(b, 238, 64 + i * 36, 21, W, { align: 'right' }); }); });
   }
-  start(mode) { this.clear(); this.mode = mode; this.world.theme(mode); this.score = 0; this.round = 1; this.shells = 2; this.newRound(); }
+  start(mode) { this.clear(); this.mode = mode; this.world.theme(mode); this.score = 0; this.round = 1; this.shells = 2; this.streak = 0; this.newRound(); }
   newRound() {
-    this.state = 'play'; this.results = []; this.combo = 0; this.queue = waves(this.round); this.show(this.panel, this.big); this.drawPanel(); this.sound.begin();
+    this.state = 'play'; this.results = []; this.gold = this.round > 1 ? 1 : 0; this.queue = waves(this.round); this.show(this.panel, this.big); this.drawPanel(); this.sound.begin();
     this.big.draw((p) => { p.text(`סיבוב ${this.round}`, 160, 56, 62, Y); p.text(`צריך לפגוע ב-${need(this.round)} מתוך ${PER}`, 160, 114, 26, W); });
     this.after(2.1, () => { this.big.visible = false; }); this.after(2.6, () => this.wave());
   }
@@ -46,16 +46,19 @@ export class Game {
     for (let i = 0; i < n; i++) this.after(i * (this.mode === 'ducks' ? .35 : rnd(.1, .7)), () => (this.mode === 'ducks' ? this.duck() : this.plate((side + i) % 2)));
   }
   duck() {
-    const kind = Math.floor(Math.random() * 3), m = makeDuck(kind), sp = Math.min(3.6 + this.round * .5, 8.5), dir = Math.random() < .5 ? -1 : 1;
-    const t = { type: 'duck', m, a: rnd(-.55, .55), d: rnd(6, 7.6), vd: rnd(-1, 1), h: .4, va: dir, vh: 1, sp, age: 0, turn: rnd(.7, 1.1), life: Math.max(4.2, 7.6 - this.round * .35), flap: rnd(9, 12), r: .72, p: new THREE.Vector3(), last: null }; this.place(t); this.scene.add(m); this.targets.push(t); this.sound.quack(t.p);
+    const gold = this.lucky(), kind = gold ? 3 : Math.floor(Math.random() * 3), m = makeDuck(kind), sp = Math.min(3.6 + this.round * .5, 8.5) * (gold ? 1.3 : 1), dir = Math.random() < .5 ? -1 : 1;
+    if (gold) m.scale.setScalar(.75); const t = { type: 'duck', kind: gold ? 'gold' : 'duck', m, a: rnd(-.55, .55), d: rnd(6, 7.6), vd: rnd(-1, 1), h: .4, va: dir, vh: 1, sp, age: 0, turn: rnd(.7, 1.1), life: Math.max(4.2, 7.6 - this.round * .35), flap: rnd(9, 12) * (gold ? 1.3 : 1), r: gold ? .56 : .72, p: new THREE.Vector3(), last: null }; this.place(t); this.scene.add(m); this.targets.push(t); this.sound.quack(t.p); if (gold) this.sound.gold(t.p);
   }
+  /** One golden target somewhere in every round after the first. */
+  lucky() { const left = PER - this.results.length; if (this.gold && Math.random() < 1 / Math.max(1, left - 1)) { this.gold = 0; return true; } return false; }
+  mult() { return this.streak >= 10 ? 3 : this.streak >= 5 ? 2 : 1; }
   place(t) { t.p.set(Math.sin(t.a) * t.d, t.h, -Math.cos(t.a) * t.d); t.m.position.copy(t.p); }
   plate(side) {
-    const o = TRAPS[side], k = 1 + (this.round - 1) * .07, m = makePlate(), p = new THREE.Vector3(...o), v = new THREE.Vector3((side ? -1 : 1) * rnd(.6, 4.6), rnd(8.2, 9.8), -rnd(7, 11)).multiplyScalar(k);
-    this.targets.push({ type: 'plate', m, p, v, g: 5.6 * k * k, age: 0, r: .5, trail: 0 }); m.position.copy(p); this.scene.add(m); this.sound.fling(p); this.fx.burst(p, ['#ffffff', '#ffcf4a'], 8, 2, { size: .1, life: .5 });
+    const o = TRAPS[side], k = 1 + (this.round - 1) * .07, q = Math.random(), kind = this.lucky() ? 'gold' : this.round > 1 && q < .24 ? 'rabbit' : this.round > 2 && q < .44 ? 'tower' : 'plate', m = makePlate(kind), p = new THREE.Vector3(...o), s = side ? -1 : 1, v = (kind === 'rabbit' ? new THREE.Vector3(s * rnd(3.4, 4.6), 4.6, -.5) : kind === 'tower' ? new THREE.Vector3(s * .6, 12.4, -5.6) : new THREE.Vector3(s * rnd(.6, 4.6), rnd(8.2, 9.8), -rnd(7, 11))).multiplyScalar(k); if (kind === 'rabbit') p.x -= s * 1.2; if (kind === 'gold') m.scale.setScalar(.8);
+    this.targets.push({ type: 'plate', kind, m, p, v, g: (kind === 'rabbit' ? 9 : 5.6) * k * k, age: 0, r: kind === 'gold' ? .42 : .5, trail: 0, hops: 0 }); m.position.copy(p); this.scene.add(m); this.sound.fling(p); this.fx.burst(p, ['#ffffff', '#ffcf4a'], 8, 2, { size: .1, life: .5 });
   }
   finish(t, hit) {
-    const i = this.targets.indexOf(t); if (i < 0) return; this.targets.splice(i, 1); if (hit && t.type === 'duck') { t.fv = new THREE.Vector3(Math.cos(t.m.rotation.y) * 1.2, 2.4, -Math.sin(t.m.rotation.y) * 1.2); t.ft = -.09; this.falling.push(t); } else this.scene.remove(t.m); this.results.push(hit); if (hit) this.waveHits++; this.waveLeft--; this.drawPanel();
+    const i = this.targets.indexOf(t); if (i < 0) return; this.targets.splice(i, 1); if (hit && t.type === 'duck') { t.fv = new THREE.Vector3(Math.cos(t.m.rotation.y) * 1.2, 2.4, -Math.sin(t.m.rotation.y) * 1.2); t.ft = -.09; this.falling.push(t); } else this.scene.remove(t.m); this.results.push(hit); if (hit) this.waveHits++; else this.streak = 0; this.waveLeft--; this.drawPanel();
     if (this.waveLeft > 0) return; const none = this.waveHits === 0; if (none) this.after(.25, () => { this.beaverT = 0; this.sound.laugh(this.beaver.position); }); this.after(none ? 2.5 : .95, () => this.wave());
   }
   endRound() {
@@ -72,7 +75,7 @@ export class Game {
   drawPanel() {
     const ic = this.mode === 'ducks' ? DUCK : PLATE, nd = need(this.round);
     this.panel.draw((p) => {
-      p.text('ניקוד', 50, 18, 24, G); p.text(num(this.score), 50, 49, this.score > 99999 ? 22 : 29, W, { dir: 'ltr' }); p.text(`סיבוב ${this.round}`, 347, 18, 24, Y); p.rect(100, 8, 2, 56, DIM).rect(295, 8, 2, 56, DIM); p.text('פגיעות', 198, 16, 24, G);
+      p.text('ניקוד', 50, 18, 24, G); p.text(num(this.score), 50, 49, this.score > 99999 ? 22 : 29, W, { dir: 'ltr' }); p.text(`סיבוב ${this.round}`, 347, 18, 24, Y); p.rect(100, 8, 2, 56, DIM).rect(295, 8, 2, 56, DIM); p.text(this.streak >= 5 ? `רצף ${this.streak}  ניקוד ×${this.mult()}` : 'פגיעות', 198, 16, this.streak >= 5 ? 21 : 24, this.streak >= 5 ? O : G);
       if (this.shells > 0) for (let i = 0; i < 2; i++) p.icon(SHELL, 329 + i * 20, 38, i < 2 - this.shells ? DIM : '#ff5a43', 3); else p.text('טעינה!', 347, 49, 24, '#ff5a43');
       for (let i = 0; i < PER; i++) { const x = Math.round(105 + (PER - 1 - i) * 23.6), r = this.results[i]; if (r === false) p.icon(CROSS, x + 4, 38, '#f7f3e3', 2); else p.icon(ic, x, this.mode === 'ducks' ? 37 : 40, r ? O : DIM, 2); if (i < nd) p.rect(x, 59, 21, 4, G); }
     });
@@ -84,7 +87,7 @@ export class Game {
       const p = o.clone().addScaledVector(d, t); this.fx.burst(p, ['#f7f3e3', '#74432a', Y], 34, 3.4, { life: .8 }); this.sound.smash(p); this.show(); this.jobs = []; this.state = 'wait'; this.after(.45, () => (b === this.bDucks ? this.start('ducks') : b === this.bPlates ? this.start('plates') : b === this.bAgain ? this.start(this.mode) : this.menu())); return true;
     }
     this.shells--; const got = [], v = new THREE.Vector3(); for (const t of this.targets) { v.copy(t.p).sub(o); const l = v.length(); if (v.angleTo(d) < Math.atan(t.r / l) + SPREAD) got.push(t); }
-    for (const t of got) { let pts = 100 + (this.round - 1) * 10; if (t.age < 1.6) pts += 50; if (got.length > 1) pts *= 2; this.score += pts; const p = t.p.clone(); this.fx.burst(p, t.m.colors, t.type === 'duck' ? 24 : 54, t.type === 'duck' ? 2.6 : 5, { g: t.type === 'duck' ? 1.6 : 6, life: t.type === 'duck' ? 1.8 : 1.2, size: t.type === 'duck' ? .12 : .16 }); this.fx.text(p.add(new THREE.Vector3(0, 1.1, 0)), (got.length > 1 ? 'x2  ' : '') + '+' + pts, got.length > 1 ? O : Y, clamp(p.distanceTo(o) / 11, .8, 2.2)); this.sound[t.type === 'duck' ? 'puff' : 'smash'](t.p); }
+    for (const t of got) { this.streak++; const x = this.mult(); let pts = ({ gold: 500, rabbit: 150, tower: 150 }[t.kind] || 100) + (this.round - 1) * 10; if (t.age < 1.6) pts += 50; pts *= x * (got.length > 1 ? 2 : 1); this.score += pts; if (this.streak === 5 || this.streak === 10) { this.sound.streak(); this.fx.text(new THREE.Vector3(0, 3.1, -7), `רצף ${this.streak}! ניקוד ×${x}`, O, 1.15, 'rtl'); } if (t.kind === 'gold') this.sound.gold(t.p); const p = t.p.clone(); this.fx.burst(p, t.m.colors, t.type === 'duck' ? 24 : 54, t.type === 'duck' ? 2.6 : 5, { g: t.type === 'duck' ? 1.6 : 6, life: t.type === 'duck' ? 1.8 : 1.2, size: t.type === 'duck' ? .12 : .16 }); this.fx.text(p.add(new THREE.Vector3(0, 1.1, 0)), (got.length > 1 ? 'x2  ' : '') + '+' + pts, got.length > 1 ? O : Y, clamp(p.distanceTo(o) / 11, .8, 2.2)); this.sound[t.type === 'duck' ? 'puff' : 'smash'](t.p); }
     for (const t of got) this.finish(t, true); if (!got.length) this.drawPanel(); if (this.beaverT >= 0 && v.copy(this.beaver.position).setY(1.4).sub(o).angleTo(d) < .09) { this.beaverT = Math.max(this.beaverT, 1.75); this.fx.burst(v.add(o), ['#9a6238', '#e0b080'], 16, 2.4); }
     return got.length > 0;
   }
@@ -104,10 +107,12 @@ export class Game {
     if (out) { t.vh = 1.7; t.va *= 1 - dt; } else if (t.age < .7) t.vh = 1.25; else { if ((t.turn -= dt) < 0) { t.turn = rnd(.5, 1.3); t.va = (Math.random() < .55 ? -Math.sign(t.va || 1) : Math.sign(t.va || 1)) * rnd(.65, 1); t.vh = rnd(-.75, .75); t.vd = rnd(-1, 1); } if (t.a > .85) t.va = -Math.abs(t.va); if (t.a < -.85) t.va = Math.abs(t.va); if (t.h > Math.min(7, 1.5 + t.d * .56)) t.vh = -Math.abs(t.vh) - .1; if (t.h < 2.4) t.vh = Math.abs(t.vh) + .15; }
     t.ca = THREE.MathUtils.damp(t.ca ?? t.va, t.va, 7, dt); t.ch = THREE.MathUtils.damp(t.ch ?? t.vh, t.vh, 6, dt); t.cd = THREE.MathUtils.damp(t.cd ?? 0, t.vd, 3, dt); if (t.d < 5.2) t.vd = Math.abs(t.vd); if (t.d > 11.5) t.vd = -Math.abs(t.vd); t.a += t.ca * t.sp / Math.max(t.d, 8.6) * dt; t.h += t.ch * t.sp * .75 * dt; t.d = clamp(t.d + t.cd * t.sp * .6 * dt, 4.6, 12.5); this.place(t);
     const x = t.p.x - px, y = t.p.y - py, z = t.p.z - pz, f = Math.hypot(x, z); t.yaw = Math.atan2(-z, x); let e = t.yaw - t.m.rotation.y; e = Math.atan2(Math.sin(e), Math.cos(e)); t.m.rotation.y += e * Math.min(1, dt * 12); t.m.tilt.rotation.z = THREE.MathUtils.damp(t.m.tilt.rotation.z, clamp(Math.atan2(y, f), -.7, .9), 8, dt); t.m.flap(Math.sin(t.age * t.flap * 1.9) * .75 + .15);
+    if (t.kind === 'gold' && Math.random() < dt * 22) this.fx.add(t.p, new THREE.Vector3(rnd(-.6, .6), rnd(-.4, .6), rnd(-.6, .6)), .08, '#fff3b0', .7, .5);
     if (out && t.h > 11.5) this.finish(t, false);
   }
   arc(t, dt) {
-    t.v.y -= t.g * dt; t.p.addScaledVector(t.v, dt); t.m.position.copy(t.p); t.m.lookAt(this.eye); t.m.rotateX(.62); t.m.spin.rotation.y += dt * 14;
-    if ((t.trail -= dt) < 0) { t.trail = .07; this.fx.add(t.p, new THREE.Vector3(0, 0, 0), .11, '#fff2dc', .5, 0); } if (t.p.y < .3) { this.fx.burst(t.p, ['#8fa84a', '#6b5a3a'], 10, 1.6); this.finish(t, false); }
+    t.v.y -= t.g * dt; t.p.addScaledVector(t.v, dt); t.m.position.copy(t.p); t.m.lookAt(this.eye); t.m.rotateX(t.kind === 'rabbit' ? 1.45 : .62); t.m.spin.rotation.y += dt * 14 * (t.v.x > 0 ? -1 : 1);
+    if ((t.trail -= dt) < 0) { t.trail = .07; this.fx.add(t.p, new THREE.Vector3(0, 0, 0), .11, t.kind === 'gold' ? '#ffdc3a' : '#fff2dc', .5, 0); }
+    if (t.kind === 'rabbit' && t.p.y < .5 && t.v.y < 0 && Math.abs(t.p.x) < 9.5) { t.p.y = .5; t.v.y = Math.abs(t.v.y) > 3 ? -t.v.y * .97 : 5; this.sound.boing(t.p); this.fx.burst(t.p, ['#93a955', '#e0b765'], 5, 1.6, { life: .5 }); } if (t.p.y < .3) { this.fx.burst(t.p, ['#8fa84a', '#6b5a3a'], 10, 1.6); this.finish(t, false); }
   }
 }
