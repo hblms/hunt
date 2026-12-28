@@ -1,5 +1,5 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import puppeteer from 'puppeteer-core'; import { fileURLToPath } from 'node:url';
-export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const types = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 export const shots = path.join(root, 'test', 'shots'); fs.mkdirSync(shots, { recursive: true });
 export async function open({ url, width = 1400, height = 900, inject } = {}) {
   let srv; if (!url) { srv = http.createServer((q, r) => { const f = path.join(root, q.url.split(/[?#]/)[0].replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f)); }); await new Promise((r) => srv.listen(0, '127.0.0.1', r)); url = `http://localhost:${srv.address().port}/`; }

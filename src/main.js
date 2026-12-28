@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { World } from './world.js'; import { Fx } from './fx.js'; import { Sound } from './sound.js'; import { Game } from './game.js'; import { Pix, loadFont } from './pixel.js'; import { makeGun, makeHand } from './models.js';
+import { World } from './world.js'; import { Fx } from './fx.js'; import { Sound } from './sound.js'; import { Game } from './game.js'; import { Pix, loadFont } from './pixel.js'; import { makeGun, makeHand, makeDuck, makePlate } from './models.js';
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('hunt-' + k)) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem('hunt-' + k, JSON.stringify(v)); } catch { /* private browsing */ } };
 const $ = (id) => document.getElementById(id), V = () => new THREE.Vector3();
@@ -15,6 +15,9 @@ function boot() {
   const gun = makeGun(); scene.add(gun); const off = makeHand(); off.visible = false; scene.add(off);
   const dot = new Pix(15, 15, .02, { overlay: true }).draw((p) => { for (const [c, k] of [['#16161c', 1], ['#ffffff', 0]]) { p.rect(7 - k, 0, 1 + 2 * k, 5, c).rect(7 - k, 10, 1 + 2 * k, 5, c).rect(0, 7 - k, 5, 1 + 2 * k, c).rect(10, 7 - k, 5, 1 + 2 * k, c); } }).mesh; scene.add(dot);
   const tip = new Pix(250, 38, .0009, { overlay: true }); scene.add(tip.mesh); tip.mesh.visible = false;
+
+  // ---- show everything once behind the first page, so nothing has to be prepared in the middle of a game
+  { const all = [...[0, 1, 2, 3].map(makeDuck), ...['plate', 'gold', 'rabbit', 'tower'].map(makePlate)], was = []; for (const m of all) { m.position.set(0, 2, -6); scene.add(m); } scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ffe14a'); fx.text(new THREE.Vector3(0, 2, -6), '+0123456789', '#ff7a3a'); renderer.setSize(64, 64); renderer.render(scene, cam); for (const [o, v, c] of was) { o.visible = v; o.frustumCulled = c; } for (const m of all) scene.remove(m); fx.update(2, cam.position); }
 
   // ---- the gun
   const aim = { o: V(), d: new THREE.Vector3(0, 0, -1), q: new THREE.Quaternion(), pos: V() }, st = { cool: 0, kick: 0, brk: 0, loading: 0, dry: 0, flash: 0, mark: 0, pitch: load('pitch', 0) };
@@ -60,9 +63,11 @@ function boot() {
   addEventListener('visibilitychange', () => { if (!inVR) paused = document.hidden; });
 
   // ---- every frame
-  const eye = V(), ef = V(); let last = 0;
+  const eye = V(), ef = V(); let last = 0; const pace = { n: 0, t: 0, step: 0 };
+  // when the headset cannot keep up, soften the edges of the view first and then ask for a calmer rate
+  const keepUp = (ms) => { if (ms > 200) return; pace.n++; pace.t += ms; if (pace.t < 3000) return; const fps = pace.n / pace.t * 1000, s = renderer.xr.getSession(), goal = s?.frameRate || 72; pace.n = pace.t = 0; if (fps > goal * .93 || pace.step > 1) return; if (pace.step++ === 0) renderer.xr.setFoveation(1); else if (goal > 72) s.updateTargetFrameRate?.(72)?.catch?.(() => {}); };
   renderer.setAnimationLoop((now, frame) => {
-    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; if (inVR && settle > 0 && (settle -= dt) <= 0 && !recenter(frame)) settle = .1; rig.updateMatrixWorld(true); if (inVR) vrAim(dt); else flatAim(dt);
+    const dt = Math.min(.05, (now - last) / 1000 || 0); if (inVR && !paused) keepUp(now - last); last = now; if (inVR && settle > 0 && (settle -= dt) <= 0 && !recenter(frame)) settle = .1; rig.updateMatrixWorld(true); if (inVR) vrAim(dt); else flatAim(dt);
     if (game.level === 0 && game.shells <= 0 && st.loading <= 0) { if ((st.rest = (st.rest || 0) + dt) > .35) { st.rest = 0; reload(); } } else st.rest = 0; st.cool -= dt; st.flash -= dt; st.kick = Math.max(0, st.kick - dt * 5.5); if (st.loading > 0) { const was = st.loading; st.loading -= dt; if (was > .2 && st.loading <= .2) { sound.close(); buzz(main, .5, 40); } if (st.loading <= 0) game.reload(); } const open = st.loading > 0 ? Math.sin(Math.min(1, (.5 - st.loading) / .5) * Math.PI) : 0;
     gun.position.copy(aim.pos); gun.quaternion.copy(aim.q); gun.translateZ(st.kick * .07); gun.rotateX(st.kick * st.kick * .2); gun.hinge.rotation.x = -open * .75; gun.flash.visible = st.flash > 0; gun.flash.rotation.z = now;
     cam.getWorldPosition(eye); cam.getWorldDirection(ef); game.eye.copy(eye); sound.listen(eye, ef); dot.visible = gun.visible && inVR; if (dot.visible) { dot.position.copy(aim.o).addScaledVector(aim.d, 11); dot.lookAt(eye); st.mark -= dt; const hot = st.mark > 0; dot.material.color.set(hot ? '#ff7a3a' : '#ffffff'); dot.scale.setScalar(hot ? 1.9 : 1); if (hot) dot.rotateZ(Math.PI / 4); }
@@ -75,5 +80,6 @@ function boot() {
   const enter = async () => { sound.start(); note.textContent = ''; try { const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); await renderer.xr.setSession(s); renderer.xr.setFoveation(.6); } catch (e) { note.textContent = 'הכניסה למשקפיים לא הצליחה. כדאי לרענן את הדף, ללחוץ שוב ולאשר אם מופיעה שאלה.'; console.warn(e); } };
   flat.onclick = start2d; document.body.classList.add('ready');
   Promise.resolve(navigator.xr?.isSessionSupported('immersive-vr')).catch(() => false).then((ok) => { if (ok) { go.textContent = 'כניסה למשחק'; go.onclick = enter; flat.hidden = /OculusBrowser|Quest/i.test(navigator.userAgent); note.textContent = 'אחרי הלחיצה המשחק מקיף אותך מכל הצדדים, בתלת-ממד.'; } else { go.textContent = 'לשחק כאן עם העכבר'; go.onclick = start2d; flat.hidden = true; note.textContent = 'במשקפיים: לפתוח את אותה כתובת בדפדפן של Quest.'; } go.disabled = false; });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (location.hash === '#test') window.hunt = { game, sound, world, fx, renderer, aim, gun, st, rig, hands, cam, fire, reload, THREE };
 }
