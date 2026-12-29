@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, blend, oval, flow, wing, cl, sm } from './kit.js'; import { pose } from './people.js';
-import { stock, shape } from './stock.js';
+import { stock, shape } from './stock.js'; import { torpedoBoat, submarine, torpedo } from './vessels.js';
 
 // Real shapes at real size, all built here. Everything looks towards +z and stands on y = 0.
 const DUST = '#b9a47c', DARK = '#1f211e', RUB = '#1b1b1a', GLASS = '#22343c', STEEL = '#4a4f50';
@@ -95,6 +95,7 @@ export function machine(k, M) {
   const g = new THREE.Group(), add = (geo, x = 0, y = 0, z = 0, mat = M.paint) => { const m = new THREE.Mesh(geo[0], mat); m.position.set(x, y, z); m.pair = geo; g.add(m); return m; };
   /** Far away a simpler shape is enough. */
   g.lod = (far) => { if (g.isFar !== far) { g.isFar = far; for (const m of g.children) m.geometry = m.pair[far ? 1 : 0]; } };
+  if (['pt', 'sub', 'torp'].includes(k)) return g; /* the ship is only sailed with the real models */
   if (k === 'boat') { const q = both(k, boat); add(q.body); g.ramp = add(q.ramp, 0, .3, 4.32); g.ramp.rotation.x = -.06; } else if (k === 'tank') { const q = both(k, tank); add(q.body); g.top = add(q.top, 0, 1.43, .1); } else if (k === 'ship') { const q = both(k, ship); add(q.body); g.guns = [add(q.gun, 0, 4.05, 15.5), add(q.gun, 0, 3.4, -18)]; }
   else if (k === 'crate') { const q = both(k, crate); add(q.body); g.chute = add(q.chute, 0, 0, 0, M.cloth); } else add(both(k, { jeep, plane, heli, shell: round }[k]).it); return g;
 }
@@ -104,7 +105,9 @@ function group(M) {
   const g = new THREE.Group(); g.lod = (far) => { if (g.isFar !== far) { g.isFar = far; for (const m of g.children) if (m.pair) m.geometry = m.pair[far ? 1 : 0]; } };
   g.put = (name, part = 'body', at = null, kind = 'out') => { const pair = [shape(name, part, 0, at), shape(name, part, 1, at)], m = new THREE.Mesh(pair[0], M.skin(name, kind)); m.pair = pair; m.burnt = M.skin(name, 'burnt'); m.castShadow = m.receiveShadow = true; if (name === 'jeep' || name === 'heli' || name === 'plane') m.customDepthMaterial = M.turnShade; if (at) m.position.set(...at); g.add(m); return m; }; return g;
 }
+const hulls = (f) => (M) => { const g = group(M), q = both(f.name, f); for (const n in q) { const m = new THREE.Mesh(q[n][0], n === 'deck' ? M.planks : M.hull); m.pair = q[n]; m.burnt = n === 'deck' ? M.planksBurnt : M.hullBurnt; m.castShadow = m.receiveShadow = true; g.add(m); } return g; };
 const STOCK = {
+  pt: hulls(torpedoBoat), sub: hulls(submarine), torp: hulls(torpedo),
   tank: (M) => { const g = group(M); g.put('tank'); g.top = g.put('tank', 'top', TOP); g.top.z0 = TOP[2]; g.mz = [2.2, 5.3]; return g; },
   jeep: (M) => { const g = group(M); g.put('jeep'); const post = new THREE.Mesh(POST, M.iron), Z = -.75; post.position.set(0, 1.18, Z); post.scale.y = 1.75; post.position.y = 1.16; post.pair = [POST, POST]; post.burnt = M.burnt; g.add(post); const guns = ['body', 'barrel'].map((p) => { const q = g.put('gun', p); q.pair[0] = q.geometry = q.pair[1]; /* never seen close, so the simple shape is enough */ return q; }), one = (n, x, y, z) => { const q = [pose(n), pose(n, 'crew', true)], m = new THREE.Mesh(q[0], M.cloth); m.pair = q; m.castShadow = true; m.position.set(x, y, z); g.add(m); return m; };
     g.crew = [one('drive', .39, .8, -.2), one('gun', 0, .62, -1.1)]; /** The gun and the man behind it turn together on the post. */ g.aim = (a) => { const s = Math.sin(a), c = Math.cos(a); for (const q of guns) { q.rotation.y = Math.PI + a; q.position.set(-.03 * c - .14 * s, 1.75, Z - .14 * c + .03 * s); } const m = g.crew[1]; m.rotation.y = a; m.position.set(-.5 * s, .62, Z - .5 * c); }; g.aim(0); return g; },
@@ -115,7 +118,7 @@ const STOCK = {
   crate: (M) => { const g = group(M), b = g.put('woodbox'); b.scale.setScalar(1.55); b.position.y = -.29; g.chute = g.put('chute'); g.chute.position.y = 3.72; g.chute.castShadow = false; return g; },
 }, POST = new THREE.CylinderGeometry(.03, .045, .62, 8);
 
-export const KINDS = ['boat', 'jeep', 'tank', 'plane', 'heli', 'ship', 'crate', 'shell'];
+export const KINDS = ['boat', 'jeep', 'tank', 'plane', 'heli', 'ship', 'crate', 'shell', 'pt', 'sub', 'torp'];
 
 /** The twin gun on its post, seen from half a metre: the origin is the pivot, -z is forward. */
 export function makeTurret(M, second = false) {

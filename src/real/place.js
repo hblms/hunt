@@ -10,7 +10,7 @@ export const SHORE = 38, SEA = -2.6, SLOTS = [-27, -18, -9, 0, 9, 18, 27];
 const PITS = [[-7, -17, 1.9], [11.5, -23, 2.4], [-20, -27, 2.2], [3.5, -30, 1.7], [22, -16, 2], [-13, -33, 1.8], [30, -30, 2.3], [-33, -24, 2.1]];
 const bay = (x) => Math.sin(x * .045) * 1.5 + Math.sin(x * .11 + 1) * .6;
 /** Height of the ground, on the beach or along the coast road. */
-export const H = (x, z) => (way.on ? roadH(x, z) : sandH(x, z)), isSea = (x, z) => (way.on ? roadSea(x, z) : -z > SHORE + 1);
+export const H = (x, z) => (way.ship ? SEA : way.on ? roadH(x, z) : sandH(x, z)), isSea = (x, z) => (way.ship ? true : way.on ? roadSea(x, z) : -z > SHORE + 1);
 const sandH = (x, z) => { const q = -z + bay(x) * sm(12, 34, -z), s = cl((q - 8) / (SHORE - 8)); let h = -.25 - s * 2.2 + (Math.sin(x * .21 + z * .3) * .13 + Math.sin(x * .53 - z * .41) * .06) * Math.sin(s * Math.PI) - Math.max(0, q - SHORE) * .1; for (const [a, b, r] of PITS) { const d = Math.hypot(x - a, z - b) / r; if (d < 1.6) h += d < 1 ? -.34 * (1 - d * d) + .1 * d : .1 * sm(1.6, 1, d); } return h; };
 
 const c3 = (h) => new THREE.Color(h), dir = (az, el) => { const a = az / 57.3, e = el / 57.3; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
