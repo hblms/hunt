@@ -1,0 +1,119 @@
+import * as THREE from 'three';
+import { machine, KINDS } from './real/machines.js';
+
+// A headset and a computer in the same battle. A small server only introduces them with a short number; after that they talk directly.
+// The headset runs the battle and sends where everything is. The computer draws it, runs its own gun, and sends what it hit.
+const SERVER = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'ws://localhost:8787' : 'wss://hunt.hb-studio-games.workers.dev';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), r2 = (n) => Math.round(n * 100) / 100, r3 = (n) => Math.round(n * 1000) / 1000, near = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k, mix = (a, b, k) => a + (b - a) * k;
+/** What one side shows and plays is repeated on the other side. Only these, by name. */
+const ECHO = {
+  blast: ['puff', 'spark', 'chunk', 'boom', 'hitSand', 'hitSea', 'muzzle', 'trail', 'flame', 'soot', 'dust', 'foam', 'ceiling', 'shellCase', 'mark', 'track', 'wall', 'flares'],
+  sound: ['boom', 'zip', 'whistle', 'tink', 'rat', 'cannon', 'clang', 'thud', 'wash', 'far', 'once', 'radio', 'hurt', 'steam', 'close', 'begin', 'perfect', 'good', 'over', 'streak'],
+  fx: ['text', 'burst'], place: ['shake'], beach: ['streak'],
+};
+const enc = (v) => (v === undefined ? { _: 0 } : typeof v === 'number' ? r3(v) : v?.isVector3 ? { $: [r3(v.x), r3(v.y), r3(v.z)] } : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, enc(q)])) : v);
+const dec = (v) => (Array.isArray(v) ? v.map(dec) : v && typeof v === 'object' ? ('_' in v ? undefined : '$' in v ? V(...v.$.map((n) => +n || 0)) : Object.fromEntries(Object.entries(v).map(([k, q]) => [k, dec(q)]))) : v);
+const W = '#ffffff', G = '#8fe14f', Y = '#ffe14a', O = '#ff7a3a';
+
+export class Net {
+  constructor(game, ver) {
+    this.g = game; this.ver = ver; this.on = false; this.role = null; this.out = []; this.deep = 0; this.snaps = []; this.pets = new Map(); this.lights = []; this.burning = 0; game.net = this;
+    const at = this.at = { blast: game.beach.blast, sound: game.sound, fx: game.fx, place: game.world.place, beach: game.beach };
+    for (const [w, names] of Object.entries(ECHO)) for (const n of names) { const o = at[w], f = o[n]; o[n] = (...a) => { if (this.on && !this.deep && game.mode === 'beach' && game.state !== 'menu' && !this.full) this.out.push(['do', w, n, enc(a)]); this.deep++; try { return f.apply(o, a); } finally { this.deep--; } }; }
+    // what these do inside happens on both sides anyway
+    for (const [o, n] of [[at.blast, 'glow'], [at.blast, 'update'], [at.fx, 'update']]) { const f = o[n]; o[n] = (...a) => { this.deep++; try { return f.apply(o, a); } finally { this.deep--; } }; }
+    addEventListener('pagehide', () => this.leave());
+  }
+  get guest() { return this.on && this.role === 'guest'; }
+  get host() { return this.on && this.role === 'host'; }
+  /** When the line is slow, smoke and sparks are left out first. */
+  get full() { return this.ev?.bufferedAmount > 150e3; }
+  send(...m) { if (this.on) this.out.push(m); }
+
+  // ---- the introduction
+  /** The headset asks for a number. tell(what, number) reports: room, in, met, fail. */
+  open(tell) { this.leave(); this.role = 'host'; this.tell = tell; this.call('/open'); }
+  /** The computer enters with the number. */
+  join(n, tell) { this.leave(); this.role = 'guest'; this.tell = tell; this.call('/join/' + n); }
+  call(path) {
+    let ws; try { ws = this.ws = new WebSocket(SERVER + path); } catch { return this.fail('server'); } this.wait(12, 'server');
+    ws.onmessage = async (e) => {
+      if (ws !== this.ws) return; const q = JSON.parse(e.data); try {
+        if (q.t === 'room') { clearTimeout(this.timer); this.tell('room', q.n); } else if (q.t === 'no') this.fail(q.why);
+        else if (q.t === 'in') { this.tell('in'); this.peer(); this.wait(20, 'path'); if (this.role === 'host') { this.wire(this.pc.createDataChannel('ev')); this.wire(this.pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 })); await this.pc.setLocalDescription(); this.say('sdp', this.pc.localDescription); } }
+        else if (q.t === 'out') { this.drop(); clearTimeout(this.timer); this.tell('back'); }
+        else if (q.t === 'sdp' && this.pc) { await this.pc.setRemoteDescription(q.d); for (const c of this.ice.splice(0)) await this.pc.addIceCandidate(c); if (this.role === 'guest') { await this.pc.setLocalDescription(); this.say('sdp', this.pc.localDescription); } }
+        else if (q.t === 'ice' && this.pc) { if (this.pc.remoteDescription) await this.pc.addIceCandidate(q.d); else this.ice.push(q.d); }
+      } catch (err) { console.warn('connect', err); this.fail('path'); }
+    };
+    // a number lives ten minutes; when it ends before anybody came, the headset simply gets a new one
+    ws.onclose = (e) => { if (ws !== this.ws || this.on) return; if (this.role === 'host' && e.reason === 'late') return this.call('/open'); if (!this.pc || this.pc.connectionState !== 'connected') this.fail(e.reason === 'gone' ? 'none' : 'server'); };
+  }
+  wait(s, why) { clearTimeout(this.timer); this.timer = setTimeout(() => !this.on && this.fail(why), s * 1000); }
+  say(t, d) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ t, d })); }
+  peer() {
+    this.drop(); this.ice = []; const pc = this.pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] });
+    pc.onicecandidate = (e) => e.candidate && this.say('ice', e.candidate); pc.ondatachannel = (e) => this.wire(e.channel); pc.onconnectionstatechange = () => { if (pc === this.pc && ['failed', 'closed'].includes(pc.connectionState)) (this.on ? this.lost() : this.fail('path')); };
+  }
+  wire(c) {
+    this[c.label] = c; c.onopen = () => { if (this.ev?.readyState === 'open' && this.st?.readyState === 'open') this.ev.send(JSON.stringify([['hi', this.ver]])); };
+    c.onclose = () => { if (this[c.label] === c && this.on) this.lost(); }; c.onmessage = (e) => { let q; try { q = JSON.parse(e.data); } catch { return; } try { if (c.label === 'st') this.state(q); else for (const m of q) this.event(m); } catch (err) { console.warn('message', err); } };
+  }
+  met(ver) { if (this.on) return; if (ver !== this.ver) return this.fail('version'); clearTimeout(this.timer); this.on = true; this.out = []; this.snaps = []; this.lag = null; this.heard = performance.now(); if (this.role === 'host') this.say('met'); this.tell('met'); }
+  fail(why) { const t = this.tell; this.leave(); t?.('fail', why); }
+  drop() { const p = this.pc; this.pc = this.ev = this.st = null; try { p?.close(); } catch { /* closed */ } }
+  /** The other side is gone. */
+  lost() { const was = this.role; this.leave(); this.gone?.(was); }
+  leave() {
+    clearTimeout(this.timer); if (this.on && this.ev?.readyState === 'open') try { this.ev.send('[["bye"]]'); } catch { /* closing */ } const ws = this.ws; this.ws = null; this.on = false; this.role = null; this.tell = null; this.out = []; this.drop(); try { ws?.close(); } catch { /* closed */ }
+    for (const f of this.pets.values()) this.g.scene.remove(f.m); if (this.pets.size) this.g.beach.foes = []; this.pets.clear(); this.snaps = []; this.lights = []; this.burning = 0;
+  }
+
+  // ---- while playing
+  event(m) {
+    const g = this.g, b = g.beach; if (m[0] === 'hi') return this.met(m[1]); if (m[0] === 'bye') return this.on && this.lost(); if (!this.on) return;
+    if (m[0] === 'do') { if (document.hidden || !ECHO[m[1]]?.includes(m[2]) || g.mode !== 'beach') return; const o = this.at[m[1]]; this.deep++; try { o[m[2]](...dec(m[3])); } finally { this.deep--; } return; }
+    const w = b.guns[1 - b.me], foe = (id) => b.foes.find((f) => f.id === id);
+    if (m[0] === 'fire') { b.launch(w, dec(m[1]), dec(m[2]), foe(m[3]) || null, true); if (this.host) { b.ammo = Math.max(0, b.ammo - 1); b.dirty = true; } return; }
+    if (this.host) { if (!b.on) return; if (m[0] === 'hit') { const f = foe(m[1]); if (f) b.damage(f, 1, w); } else if (m[0] === 'burst') b.boom(dec(m[1]), foe(m[2]) || null, w); return; }
+    if (m[0] === 'wave') { b.blast.clear(); g.world.hour(+m[1] || 1); } else if (m[0] === 'say') { const ops = m[1].filter((q) => ['text', 'rect'].includes(q[0])); g.say((p) => { for (const [n, ...a] of ops) p[n](...a); }); } else if (m[0] === 'hurt') b.red = Math.max(b.red, +m[1] || 0); else if (m[0] === 'pling') g.onHit?.();
+  }
+  /** Remembers what is drawn on the big sign, so that it can be drawn on the other side too. */
+  sign(fn) { if (!this.host || this.g.mode !== 'beach') return; const L = [], p = new Proxy({}, { get: (_, n) => (...a) => { L.push([n, ...a]); return p; } }); fn(p); this.send('say', L); }
+  gun(w) { return [w.point.x, w.point.y, w.point.z, w.heat, w.kick].map(r2).concat(w.hot ? 1 : 0); }
+  take(w, a) { w.point.set(a[0], a[1], a[2]); w.heat = a[3]; w.kick = a[4]; w.hot = !!a[5]; }
+  /** Called once a frame on both sides. */
+  tick(now, paused) {
+    if (!this.on) return; if (this.out.length && this.ev?.readyState === 'open') { this.ev.send(JSON.stringify(this.out)); this.out = []; }
+    const g = this.g, b = g.beach, sea = g.mode === 'beach' && g.state !== 'menu'; if (now - (this.sent || 0) < (sea ? 30 : 200) || this.st?.readyState !== 'open' || this.st.bufferedAmount > 60e3) return; this.sent = now;
+    if (this.role === 'guest') return this.st.send(JSON.stringify({ n: r2(now), g: this.gun(b.guns[1]) }));
+    const one = (f, dead) => { const m = f.m, p = m.position, q = m.rotation, k = f.k, a = [f.id, KINDS.indexOf(k), dead, r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r2(f.now || 0)]; if (k === 'boat') a.push(r3(m.ramp.rotation.x), ['in', 'open', 'out'].indexOf(f.step), r2(f.back || 0)); if (k === 'tank') a.push(...m.top.position.toArray().map(r2), r3(m.top.rotation.x), r3(m.top.rotation.y), r3(m.top.rotation.z)); if (k === 'ship') a.push(r3(m.guns[0].rotation.y), r3(m.guns[1].rotation.y), f.way || 1, r3(f.yaw || 0)); return a; };
+    this.st.send(JSON.stringify(sea ? { n: r2(now), z: paused ? 1 : 0, s: g.state, on: b.on ? 1 : 0, r: g.round, l: g.level, sc: g.score, gs: b.guns.map((w) => w.score), h: r2(b.health), a: b.ammo, big: g.big.visible ? 1 : 0, w: g.hold > 0 ? Math.ceil(g.hold) : 0, g: this.gun(b.guns[0]), F: [...b.foes.map((f) => one(f, 0)), ...b.falls.map((f) => one(f, 1))], L: (b.lights || []).slice(0, 6).map((q) => [r2(q.p.x), r2(q.p.y), r2(q.p.z), r2(q.w)]), b: b.falls.filter((f) => f.wreck || f.sea).length } : { n: r2(now), s: 'menu' }));
+  }
+  state(q) {
+    if (!this.on || !Number.isFinite(q.n)) return; const now = performance.now(), b = this.g.beach; this.heard = now;
+    if (this.host) { if (!(q.n <= this.last)) { this.last = q.n; if (Array.isArray(q.g) && q.g.every(Number.isFinite)) this.take(b.guns[1], q.g); } return; }
+    if (this.snaps.length && q.n <= this.snaps.at(-1).n) return; const lag = now - q.n; this.lag = this.lag === null ? lag : Math.min(this.lag + .05, lag); q.M = new Map((q.F || []).map((a) => [a[0], a])); this.snaps.push(q); if (this.snaps.length > 40) this.snaps.shift();
+  }
+  /** The computer's turn to follow: everything the game shows comes from the headset. */
+  follow(dt) {
+    const g = this.g, b = g.beach, q = this.snaps.at(-1); g.time += dt; const away = !q || !!q.z || performance.now() - this.heard > 1500, idle = !q || q.s === 'menu', note = away ? 'away' : idle ? 'menu' : q.w ? 'w' + q.w : '';
+    if (note !== this.note) { this.note = note; if (note) g.big.draw((p) => { if (q?.w && !away) p.text('ממשיכים בעוד', 160, 34, 32, W).text(String(q.w), 160, 100, 84, Y); else p.text(away ? 'המשקפיים בהפסקה' : 'מחוברים!', 160, 48, 36, away ? O : G).text(away ? 'הקרב ימשיך כשיחזרו' : 'הקרב מתחיל במשקפיים', 160, 106, 26, W); }); else if (g.last) g.big.draw(g.last); }
+    g.state = idle ? 'wait' : q.s; b.on = !idle && !away && !q.w && !!q.on; if (!b.on) b.guns[1].trigger = false; const big = !!note || !!q.big; if (big && !g.big.visible) g.big.t = 0; g.show(...(big ? [g.big] : []));
+    if (!idle) { if (g.round !== q.r || g.score !== q.sc || Math.abs(b.health - q.h) > .4 || b.ammo !== q.a) b.dirty = true; g.round = q.r; g.level = q.l; g.score = q.sc; b.health = q.h; b.ammo = q.a; b.guns[0].score = q.gs[0]; b.guns[1].score = q.gs[1]; this.take(b.guns[0], q.g); this.lights = q.L.map((a) => ({ p: V(a[0], a[1], a[2]), w: a[3] })); this.burning = q.b; } else { this.lights = []; this.burning = 0; }
+    g.big.t = Math.min(1, g.big.t + dt * 4); g.big.scale.setScalar(.6 + .4 * (1 - (1 - g.big.t) ** 3)); b.update(dt);
+  }
+  /** Puts every machine where it was a moment ago, between two reports, so that it moves smoothly. */
+  put() {
+    const S = this.snaps, g = this.g, b = g.beach, T = performance.now() - this.lag - 85; if (!S.length) return; while (S.length > 2 && S[1].n <= T) S.shift(); const A = S[0], B = S[1] || A, k = B === A ? 1 : Math.max(0, Math.min(1, (T - A.n) / (B.n - A.n)));
+    for (const [id, f] of this.pets) if (!B.M.has(id)) { g.scene.remove(f.m); this.pets.delete(id); }
+    b.foes = []; for (const [id, e] of B.M) {
+      let f = this.pets.get(id); const o = A.M.get(id) || e; if (!f) { const kind = KINDS[e[1]]; if (!kind) continue; f = { id, m: machine(kind, b.M), p: V(), c: V(), hp: 1, max: 1, ...b.size(kind), k: kind }; f.m.rotation.order = 'YXZ'; if (f.m.crew) for (const c of f.m.crew) c.visible = false; if (kind === 'shell') f.m.scale.setScalar(.62); g.scene.add(f.m); this.pets.set(id, f); }
+      const m = f.m, B2 = b.blast; if (e[2] && !f.dead) { f.dead = true; m.traverse((x) => { if (x.isMesh) x.material = x.burnt || b.M.burnt; }); }
+      f.p.set(mix(o[3], e[3], k), mix(o[4], e[4], k), mix(o[5], e[5], k)); m.position.copy(f.p); m.rotation.set(near(o[6], e[6], k), near(o[7], e[7], k), near(o[8], e[8], k)); f.now = e[9]; f.c.copy(f.p); f.c.y += f.up; m.lod(f.p.lengthSq() > 2000);
+      if (f.k === 'boat') { m.ramp.rotation.x = mix(o[10], e[10], k); f.step = ['in', 'open', 'out'][e[11]]; f.back = e[12]; } else if (f.k === 'tank') { m.top.position.set(mix(o[10], e[10], k), mix(o[11], e[11], k), mix(o[12], e[12], k)); m.top.rotation.set(near(o[13], e[13], k), near(o[14], e[14], k), near(o[15], e[15], k)); } else if (f.k === 'ship') { m.guns[0].rotation.y = near(o[10], e[10], k); m.guns[1].rotation.y = near(o[11], e[11], k); f.way = e[12]; f.yaw = e[13]; }
+      if (f.k === 'jeep' || f.k === 'tank') { const j = f.k === 'jeep'; if (-f.p.z < 37) B2.shade(f.p.x + .25, f.p.z - .1, j ? 3.2 : 5, j ? 5 : 7.4, m.rotation.y, .62); } else if (f.k === 'crate') B2.shade(f.p.x, f.p.z, 2.6, 2.6, 0, .4 * Math.max(.2, Math.min(1, 1.2 - f.p.y / 14))); else if (f.k === 'shell') B2.glow(f.p, 1.5, [1.7, .62, .16]);
+      if (!f.dead) b.foes.push(f);
+    }
+  }
+}
