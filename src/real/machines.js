@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, blend, oval, flow, wing, cl, sm } from './kit.js';
+import { Kit, blend, oval, flow, wing, cl, sm } from './kit.js'; import { pose } from './people.js';
 import { stock, shape } from './stock.js';
 
 // Real shapes at real size, all built here. Everything looks towards +z and stands on y = 0.
@@ -106,7 +106,8 @@ function group(M) {
 }
 const STOCK = {
   tank: (M) => { const g = group(M); g.put('tank'); g.top = g.put('tank', 'top', TOP); g.top.z0 = TOP[2]; g.mz = [2.2, 5.3]; return g; },
-  jeep: (M) => { const g = group(M); g.put('jeep'); const post = new THREE.Mesh(POST, M.iron); post.position.set(0, 1.18, -.75); post.pair = [POST, POST]; post.burnt = M.burnt; g.add(post); for (const p of ['body', 'barrel']) { const q = g.put('gun', p); q.rotation.y = Math.PI; q.position.set(-.03, 1.56, -.5); } return g; },
+  jeep: (M) => { const g = group(M); g.put('jeep'); const post = new THREE.Mesh(POST, M.iron), Z = -.75; post.position.set(0, 1.18, Z); post.scale.y = 1.75; post.position.y = 1.16; post.pair = [POST, POST]; post.burnt = M.burnt; g.add(post); const guns = ['body', 'barrel'].map((p) => { const q = g.put('gun', p); q.pair[0] = q.geometry = q.pair[1]; /* never seen close, so the simple shape is enough */ return q; }), one = (n, x, y, z) => { const q = [pose(n), pose(n, 'crew', true)], m = new THREE.Mesh(q[0], M.cloth); m.pair = q; m.castShadow = true; m.position.set(x, y, z); g.add(m); return m; };
+    g.crew = [one('drive', .39, .8, -.2), one('gun', 0, .62, -1.1)]; /** The gun and the man behind it turn together on the post. */ g.aim = (a) => { const s = Math.sin(a), c = Math.cos(a); for (const q of guns) { q.rotation.y = Math.PI + a; q.position.set(-.03 * c - .14 * s, 1.75, Z - .14 * c + .03 * s); } const m = g.crew[1]; m.rotation.y = a; m.position.set(-.5 * s, .62, Z - .5 * c); }; g.aim(0); return g; },
   plane: (M) => { const g = group(M); g.put('plane'); return g; },
   heli: (M) => { const g = group(M); g.put('heli'); return g; },
   ship: (M) => { const g = group(M); g.put('ship').position.y = .45; g.guns = [22, -24].map((z) => { const o = new THREE.Object3D(); o.position.set(0, 4.4, z); g.add(o); return o; }); g.cs = [-34, -23, -12, -1, 10, 21, 30]; return g; },
