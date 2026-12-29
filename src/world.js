@@ -52,7 +52,7 @@ function theme(P, plates) {
 }
 export const TRAPS = [[-4.1, 1.0, -5.5], [4.1, 1.0, -5.5]];
 export class World {
-  constructor(scene, renderer) { this.fog = scene.fog = new THREE.Fog('#a9d6fa', 22, 190); if (stock.ok) { this.place = new Place(scene, renderer); this.life = this.mead = new Meadow(scene, this.place); this.set = {}; this.theme('ducks'); return; }
+  constructor(scene, renderer) { this.fog = scene.fog = new THREE.Fog('#a9d6fa', 22, 190); if (stock.ok) { this.place = new Place(scene, renderer); this.life = this.mead = new Meadow(scene, this.place); this.set = {}; this.theme('beach'); return; }
     this.set = { ducks: theme(T.ducks, false), plates: theme(T.plates, true) }; scene.add(this.set.ducks, this.set.plates); this.place = new Place(scene, renderer); 
     const R = rng(12), S = new Geo(5); for (let i = 0; i < 260; i++) { const a = R() * 6.283, e = .12 + R() * 1.35, d = 230, k = .7 + R() * R() * 2; S.box([Math.sin(a) * Math.cos(e) * d, Math.sin(e) * d, -Math.cos(a) * Math.cos(e) * d], [k, k, k], R() > .8 ? '#ffdcb0' : '#ffffff', { r: [0, -a, 0], skip: 'dblru', vary: 0 }); }
     this.starMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0, depthWrite: false }); this.stars = solid(S.build(), this.starMat); this.stars.renderOrder = -9; scene.add(this.stars);

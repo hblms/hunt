@@ -1,4 +1,5 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { sectors, plants } from './sector.js';
 import { rng } from '../vox.js'; import { Kit, sm, cl } from './kit.js'; import { real, SKY, U as FU, SPAN } from './film.js'; import { tex } from './stock.js'; import { swimmer, disc, dress } from './small.js';
 
 // The lake of the ducks and the autumn field of the clay plates. The light and the photographed skies are the ones of the beach.
@@ -46,7 +47,7 @@ export class Meadow {
         vec3 N=normalize(vec3(g.x,1.,g.y)); float fr=.035+.965*pow(1.-max(dot(N,V),0.),5.); vec3 Q=reflect(-V,N); Q.y=abs(Q.y)+.004; Q=normalize(Q);
         vec3 s=skyAll(Q,1.2); float ha=atan(Q.x,-Q.z), top=.085+.03*sin(ha*9.)+.022*sin(ha*23.+1.)+.012*sin(ha*61.); s=mix(uBand,s,smoothstep(top-.018,top+.018,Q.y)); vec3 body=mix(vec3(.13,.12,.05),vec3(.012,.05,.055),smoothstep(0.,.6,vD))*uAmbL; vec3 c=mix(body,s,clamp(fr*1.25+.07,0.,.92)); float sp=max(dot(Q,uSun),0.); c+=uSunC*(pow(sp,420.)*3.+pow(sp,60.)*.12)*step(top,uSun.y+.2); c+=foam*uAmbL*.5; c=mix(c,uLow,1.-exp(-pow(dist*.0036,2.)));
         gl_FragColor=vec4(c,clamp(smoothstep(0.,.3,vD)*.95+foam,0.,1.));\n#include <colorspace_fragment>\n}` });
-    for (const n of ['ducks', 'plates']) this.build(n); this.living(); this.show(null);
+    this.living(); this.show(null);
   }
   get ducks() { return this.swim; }
   height(x, z) { return height(this.name === 'plates', x, z); }
@@ -56,14 +57,14 @@ export class Meadow {
   /** Many of the same small plant, in one go. */
   field(q, geo, mat, n, spot, cols, tilt = .18) {
     const { R, rr } = this, I = new THREE.InstancedMesh(geo, mat, n), M = new THREE.Matrix4(), r = new THREE.Quaternion(), e = new THREE.Euler(), c = C('#fff'), p = V(), s = V(); let k = 0; for (let i = 0; i < n * 5 && k < n; i++) { const o = spot(); if (!o) continue; e.set(rr(-tilt, tilt), R() * TAU, rr(-tilt, tilt)); I.setMatrixAt(k, M.compose(p.set(o[0], height(this.P, o[0], o[1]) - .02, o[1]), r.setFromEuler(e), s.set(o[2], o[2] * rr(.75, 1.35), o[2]))); I.setColorAt(k, c.set(cols[R() * cols.length | 0]).multiplyScalar(rr(.8, 1.15))); k++; }
-    I.count = I.full = k; I.receiveShadow = true; I.frustumCulled = false; q.add(I); this.fields.push(I); return I;
+    I.count = I.full = k; I.receiveShadow = true; const tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3 * k, cut = tris > 15000 ? plants(I) : [I]; if (cut[0] === I) I.frustumCulled = false; q.add(...cut); this.fields.push(...cut); return I;
   }
   tuft(w, h, steps, many, spread) {
     const { rr } = this, all = []; for (let j = 0; j < many; j++) { const v = [], q = [], c = []; for (let i = 0; i <= steps; i++) { const k = i / steps, ww = w * (1 - k ** 1.7); v.push(-ww, k * h, k * k * h * .35, ww, k * h, k * k * h * .35); const l = .5 + .56 * k; c.push(l, l, l, l, l, l); if (i < steps - 1) q.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); else if (i < steps) q.push(i * 2, i * 2 + 1, i * 2 + 2); }
       const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); o.setIndex(q); const s = many > 1 ? rr(.7, 1.15) : 1; o.scale(1, s, 1); o.rotateX(rr(-.15, .15)); o.rotateY(rr(0, TAU)); if (many > 1) o.translate(rr(-spread, spread), 0, rr(-spread, spread)); const n = new Float32Array(v.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; o.setAttribute('normal', new THREE.BufferAttribute(n, 3)); all.push(o); } return mergeGeometries(all);
   }
   build(name) {
-    const P = this.P = name === 'plates', S = LOOK[name], q = this.set[name] = new THREE.Group(), { R, rr, M } = this, k2 = RICH ? 1 : HEAD ? .27 : .42, fat = HEAD ? 1.4 : 1; this.g.add(q);
+    { const R = rng(name === 'ducks' ? 9 : 23); this.R = R; this.rr = (a, b) => a + R() * (b - a); } const P = this.P = name === 'plates', S = LOOK[name], q = this.set[name] = new THREE.Group(), { R, rr, M } = this, k2 = RICH ? 1 : HEAD ? .27 : .42, fat = HEAD ? 1.4 : 1; this.g.add(q);
     // the land: fine near the player, coarse far away
     { const rs = [0]; let r = 0; while (r < 178) { r += Math.max(.45, Math.min(9, r * (r < 46 ? .035 : .075))); rs.push(r); } const n = 120, v = [], c = [], ix = [], a = C(S.land[0]), b = C(S.land[1]), mud = C(S.land[2]), t = C('#fff'); rs.forEach((d, i) => { for (let j = 0; j <= n; j++) { const w = j / n * TAU, x = Math.sin(w) * d, z = -Math.cos(w) * d; v.push(x, height(P, x, z), z); t.copy(a).lerp(b, cl(.5 + noise(x * 2.1, z * 1.7) * .45)); t.lerp(mud, sm(1.27, 1.12, wetness(P, x, z)) * .85); t.lerp(mud, sm(1.7, .7, Math.hypot(x, z - .1)) * .45); if (Math.hypot(x - FIRE[0], z - FIRE[1]) < 1.1) t.lerp(mud, .8); c.push(t.r, t.g, t.b); if (i && j < n) { const e = i * (n + 1) + j, f = e - n - 1; ix.push(f, f + 1, e, f + 1, e + 1, e); } } }); const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); o.setIndex(ix); o.computeVertexNormals(); const nm = o.attributes.normal; if (nm.getY(400) < 0) { for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]]; o.setIndex(ix); o.computeVertexNormals(); } this.add(q, o, M.land); }
     // hills, softened by the air
@@ -92,7 +93,7 @@ export class Meadow {
     const { R, rr, M } = this, P = this.P, wood = [], all = [], list = [...TREES[name].map((t) => [...t, 1]), ...AROUND.map((t) => [...t, .55])], o = new THREE.Object3D(), T = new THREE.Matrix4(), rot = new THREE.Quaternion(), up = V(0, 1, 0), full = RICH ? 1150 : 430;
     for (const [x, z, s, part] of list) { const d = Math.hypot(x, z), yaw = R() * 6, y = height(P, x, z); T.compose(V(x, y, z), rot.setFromAxisAngle(up, yaw), V(s * rr(.85, 1.2), s * (d > 30 ? rr(.75, 1.45) : rr(.95, 1.1)), s * rr(.85, 1.2))); const limb = (a, b, r0, r1, n) => { const w = b.clone().sub(a), g = new THREE.CylinderGeometry(r1, r0, w.length(), n, 1, true).translate(0, w.length() / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, w.normalize())); g.translate(a.x, a.y, a.z); g.applyMatrix4(T); wood.push(painted(g, (X, Y, Z) => C('#6b523c').multiplyScalar(.8 + .35 * Math.sin(Y * 9 + X * 7) ** 2))); }; const near = d < 30; limb(V(0, -.25, 0), V(.1, 2.6, 0), .32, .2, near ? 9 : 5); const tops = [[0, 5.2, 0, 2.1]]; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + rr(-.3, .3), e = rr(1.3, 2), h = rr(3.2, 4.8), t = V(Math.cos(a) * e, h, Math.sin(a) * e); if (near) limb(V(.1, rr(1.9, 2.6), 0), t, .1, .035, 5); tops.push([t.x, h + .2, t.z, rr(1.1, 1.6)]); }
       const n = full * part * (near ? 1 : .5) | 0, big = near ? (RICH ? 1.15 : 1.75) : 2.2; for (let i = 0; i < n; i++) { const [a, b, c, r] = tops[R() * tops.length | 0], v = V(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(r * Math.cbrt(rr(.35, 1))); v.y *= .8; o.position.set(a + v.x, b + v.y, c + v.z); const out = V(o.position.x, (o.position.y - 4.2) * 1.2, o.position.z).normalize().lerp(v.clone().normalize(), .4); o.lookAt(o.position.clone().add(out)); o.rotateX(rr(-.85, .85)); o.rotateY(rr(-.85, .85)); o.rotateZ(R() * 6); o.scale.setScalar(rr(.7, 1.25) * big); o.updateMatrix(); all.push([o.matrix.clone().premultiply(T), .55 + .5 * (v.y / r + 1) / 2 + .25 * R(), cl((o.position.y - 2.5) / 3.5)]); } }
-    this.add(q, mergeGeometries(wood), M.bark, true); const I = new THREE.InstancedMesh(new THREE.PlaneGeometry(.62, .62), M.leaf, all.length), c = C('#fff'); all.forEach(([m, l], i) => { I.setMatrixAt(i, m); I.setColorAt(i, c.set(S.leaf[R() * S.leaf.length | 0]).multiplyScalar(l)); }); I.castShadow = I.receiveShadow = true; I.frustumCulled = false; q.add(I);
+    this.add(q, mergeGeometries(wood), M.bark, true); const I = new THREE.InstancedMesh(new THREE.PlaneGeometry(.62, .62), M.leaf, all.length), c = C('#fff'); all.forEach(([m, l], i) => { I.setMatrixAt(i, m); I.setColorAt(i, c.set(S.leaf[R() * S.leaf.length | 0]).multiplyScalar(l)); }); I.castShadow = I.receiveShadow = true; q.add(...sectors(I));
     // the wood beyond: round crowns, a ring of them
     { const L = [], m = RICH ? 70 : 30, e = new THREE.Object3D(); for (let i = 0; i < m; i++) { const v = V(rr(-1, 1), rr(-.1, 1), rr(-1, 1)).normalize(); e.position.set(v.x * 3.4, v.y * 2.9 + .4, v.z * 3.4); e.lookAt(e.position.clone().add(v)); e.rotateX(rr(-.5, .5)); e.rotateY(rr(-.5, .5)); e.scale.setScalar(rr(2, 3.1) * (RICH ? 1 : 1.4)); e.updateMatrix(); const g = new THREE.PlaneGeometry(1, 1).applyMatrix4(e.matrix), n = g.attributes.normal; for (let k = 0; k < 4; k++) n.setXYZ(k, v.x * .6, .8, v.z * .6); L.push(g); } this.field(q, mergeGeometries(L), M.leaf, RICH ? 420 : 260, () => { const a = rr(-Math.PI, Math.PI), d = rr(58, 120); return [Math.sin(a) * d, -Math.cos(a) * d, rr(.8, 1.6)]; }, S.leaf, .05); }
   }
@@ -129,9 +130,13 @@ export class Meadow {
     // windows, warm at night
     const w = [], c = Math.atan2(-CABIN[0], -CABIN[1]), y = height(false, ...CABIN) - .1; for (const x of [-1.45, 1.45]) for (const i of [-1, 1]) for (const j of [-1, 1]) w.push(new THREE.PlaneGeometry(.38, .38).translate(x + i * .21, 1.45 + j * .21, 2.09)); this.win = new THREE.MeshBasicMaterial({ color: '#223', fog: false }); const win = this.add(g, mergeGeometries(w), this.win); win.rotation.y = c; win.position.set(CABIN[0], y, CABIN[1]); win.receiveShadow = false;
   }
-  show(name) { this.name = name; this.P = name === 'plates'; this.g.visible = !!name; for (const k in this.set) this.set[k].visible = k === name; if (name) { this.U.uBand.value.setRGB(...LOOK[name].band); for (const d of this.swim) d.m.visible = !d.far || name === 'ducks'; for (const r of this.U.uRip.value) r.z = 9; } }
+  /** The lake and the field are each built when somebody first goes there, or earlier in a quiet moment. */
+  make(name) { if (this.set[name]) return; this.build(name); this.set[name].visible = false; this.P = this.name === 'plates'; this.fill(this.part ?? 1); }
+  show(name) { if (name) this.make(name); this.name = name; this.P = name === 'plates'; this.g.visible = !!name; for (const k in this.set) this.set[k].visible = k === name; if (name) { this.U.uBand.value.setRGB(...LOOK[name].band); for (const d of this.swim) d.m.visible = !d.far || name === 'ducks'; for (const r of this.U.uRip.value) r.z = 9; } }
   /** Fewer plants, for a headset that cannot keep up. */
-  thin() { for (const f of this.fields) f.count = Math.floor(f.count * .55); this.sparse = true; }
+  thin() { this.fill(.55); }
+  /** What part of the plants is drawn. */
+  fill(k) { this.part = k; for (const f of this.fields) f.count = Math.floor(f.full * k); }
   /** Rings on the water where something fell in. */
   ripple(x, z, k = 1) { const r = this.U.uRip.value[this.nr = (this.nr + 1) % 6]; r.set(x, z, 0, k); }
   fling(side) { const a = this.arms[side]; if (a) a.swing = 1; }

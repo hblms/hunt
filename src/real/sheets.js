@@ -1,3 +1,4 @@
+import { stock } from './stock.js';
 import * as THREE from 'three';
 import { field, picture, bumps, cl, sm } from './kit.js';
 import { rng } from '../vox.js';
@@ -7,7 +8,7 @@ export function sheets() {
   const A = field(512, 6, 11, 4), B = field(256, 5, 23, 8), S = {};
   S.noise = picture(256, 256, (x, y, o) => { o[0] = A.at(x * 2, y * 2); o[1] = B.at(x, y); o[2] = B.at(y + 70, x); }, { srgb: false });
   const rip = (x, y) => { const w = A.at(x, y) * 7 + A.at(x * 2 + 90, y * 2) * 1.5; return (Math.sin((y / 512 * 22 + w * .42) * 6.2832) * .5 + .5) * .5 * sm(.3, .7, A.at(x + 200, y + 40)) + A.at(x * 3, y * 3) * .5 + B.at(x * 3, y * 3) * .28; };
-  S.sand = picture(512, 512, (x, y, o) => { const v = .74 + A.at(x, y) * .16 + (B.at(x * 5, y * 5) - .5) * .2 + rip(x, y) * .1, d = B.at(x * 2 + 9, y * 7) > .86 ? .12 : 0; o[0] = v + .03 - d; o[1] = v - .01 - d; o[2] = v - .05 - d; }); S.sandBump = bumps(512, rip, 3.4);
+  if (!stock.ok) { S.sand = picture(512, 512, (x, y, o) => { const v = .74 + A.at(x, y) * .16 + (B.at(x * 5, y * 5) - .5) * .2 + rip(x, y) * .1, d = B.at(x * 2 + 9, y * 7) > .86 ? .12 : 0; o[0] = v + .03 - d; o[1] = v - .01 - d; o[2] = v - .05 - d; }); S.sandBump = bumps(512, rip, 3.4); }
   const holes = new Float32Array(512 * 512), hr = rng(77); for (let i = 0; i < 330; i++) { const x = hr() * 512 | 0, y = hr() * 512 | 0, r = .7 + hr() ** 4 * 2.6, d = .12 + hr() * .2; for (let j = -4; j < 5; j++) for (let k = -4; k < 5; k++) { const q = Math.hypot(j, k * 1.2); if (q < r + .8) { const a = ((y + k + 512) % 512) * 512 + (x + j + 512) % 512; holes[a] = Math.max(holes[a], d * cl(r + .8 - q)); } } }
   S.concrete = picture(512, 512, (x, y, o) => { const line = Math.abs((y % 128) - 1) < 1.6 ? .2 : 0, seam = Math.abs(((x + (y >> 7) * 170) % 512) - 2) < 1.5 ? .14 : 0, st = sm(.45, .95, A.at(x, y * .25 | 0)) * .13, grain = (B.at(x * .5 | 0, y * 6) - .5) * .07 + (B.at(x * 5, y * 5) - .5) * .06, v = .84 + (A.at(x, y) - .5) * .22 + grain - line - seam - st - holes[y * 512 + x]; o[0] = v + .01; o[1] = v; o[2] = v - .03; });
   // paint that has been outside for years, and a column with markings

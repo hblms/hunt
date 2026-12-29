@@ -15,16 +15,19 @@ async function picture(url, { srgb = false, repeat = false, plain = false } = {}
 }
 const unzip = async (r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 /** Fetches everything side by side. seen(share) is told how much has arrived. Throws if anything is missing. */
-export async function load(base, v = '', seen = () => {}) {
-  await MeshoptDecoder.ready; const all = [], go = (f) => all.push(f), u = (f) => base + f + v; let done = 0;
+/** small: photographs of half the size, a third of the download. */
+export async function load(base, v = '', seen = () => {}, small = false) {
+  stock.small = small;
+  await MeshoptDecoder.ready; const all = [], go = (f) => all.push(f), u = (f) => base + (small && f.endsWith('.webp') ? 'small/' : '') + f + v; let done = 0;
   go(async () => { buf = await unzip(await get(u('shapes.bin'))); const n = new DataView(buf).getUint32(0, true); head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); start = 4 + n; });
   go(async () => { const b = await unzip(await get(u('sky.bin'))), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); h.env = h.hours.map((_, i) => new Uint8Array(b, 4 + n + i * h.w * h.h * 4, h.w * h.h * 4)); stock.sky = h; });
   for (const [m, [n, r]] of Object.entries(MODELS)) { go(async () => { T[m + '_d'] = await picture(u(m + '_d.webp'), { srgb: true }); }); if (n) go(async () => { T[m + '_n'] = await picture(u(m + '_n.webp')); }); if (r === 1) go(async () => { T[m + '_r'] = await picture(u(m + '_r.webp')); }); }
   for (const [n, srgb] of SURFACES) go(async () => { T[n] = await picture(u(n + '.webp'), { srgb: !!srgb, repeat: true }); });
   for (const n of FILMS) go(async () => { T[n] = await picture(u(n + '.webp'), { plain: true }); });
   for (const i of [1, 2, 3, 4, 5]) go(async () => { T['sky' + i] = await picture(u(`sky${i}.webp`), { srgb: true, plain: true }); });
-  for (const s of SOUNDS) go(async () => { stock.sounds[s] = await (await get(u(s + '.mp3'))).arrayBuffer(); });
   await Promise.all(all.map((f) => f().then(() => { stock.share = ++done / all.length; seen(stock.share); }))); stock.ok = !stock.late;
+  // nobody waits for the recordings: they arrive while the first page is on the screen, those of the battle first
+  stock.rest = (async () => { const L = [...SOUNDS]; const one = async () => { for (let s; (s = L.shift());) try { stock.sounds[s] = await (await get(u(s + '.mp3'))).arrayBuffer(); stock.heard?.(s); } catch (e) { console.warn('recording', s, e); } }; await Promise.all([one(), one(), one(), one()]); })();
 }
 export const tex = (n) => T[n];
 export const has = (name, part = 'body') => !!head?.[name]?.parts[part];

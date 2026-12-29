@@ -10,7 +10,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp
 const K = { boat: { hp: 24, r: 2.3, up: 1.1, pts: 300 }, jeep: { hp: 5, r: 1.2, up: .9, pts: 150 }, tank: { hp: 40, r: 1.7, up: 1.2, pts: 500 }, plane: { hp: 8, r: 2.2, up: 0, pts: 400 }, heli: { hp: 22, r: 2, up: .2, pts: 600 }, ship: { hp: 100, r: 4.4, up: 4, pts: 2500 }, shell: { hp: 1, r: .6, up: 0, pts: 50 }, crate: { hp: 1, r: 1.4, up: 1.4, pts: 100 } };
 /** With two guns there is this much more to shoot at. */
 const MORE = 1.6;
-const HP = [.75, 1, 1.2], HURT = [.5, 1, 1.4], HELP = [.02, .011, .005], PACE = [.85, 1, 1.12], GAP = [1.3, 1, .9];
+const HP = [.75, 1, 1.2], HURT = [.85, 1.4, 1.9], HELP = [.02, .011, .005], PACE = [.85, 1, 1.12], GAP = [1.3, 1, .9];
 export const PIVOT = V(0, 1.17, -.92); const NONE = new THREE.Matrix4().makeScale(0, 0, 0), WARM = [2.4, 1.7, .9], ENEMY = [2.4, .8, .35], GREEN = [.75, 2.5, 1.05];
 const NEWS = { 2: ['מטוסים!', 'ארגז במצנח = פגזים ותיקון'], 3: ['טנקים!', 'צריך פגזים. יורים גם בפגזים שלהם'], 4: ['מסוקים!', 'לא לתת להם לרחף'], 5: ['אוניית מלחמה!', 'כל הכוח עליה'] };
 
@@ -48,7 +48,7 @@ export class Beach {
     const b = Q.findIndex((q) => q.k === 'boat'); if (b > 0) [Q[0], Q[b]] = [Q[b], Q[0]]; if (n % 5 === 0) Q.unshift({ k: 'ship' }); if (n > 1) Q.splice(Math.ceil(Q.length * .4), 0, { k: 'crate' }); if (n > 3) Q.splice(Math.ceil(Q.length * .8), 0, { k: 'crate' }); return Q;
   }
   wave() {
-    const g = this.g, n = g.round, wrecks = this.falls.filter((f) => f.wreck), folk = this.folk; this.falls = this.falls.filter((f) => !f.wreck); this.folk = []; this.clear(); this.falls = wrecks; this.folk = folk; if (g.cup) this.reset(); else if (n > 1) { this.ammo = Math.min(9, this.ammo + (this.duo ? 3 : 2)); this.health = Math.min(100, this.health + 15); }
+    const g = this.g, n = g.round, wrecks = this.falls.filter((f) => f.wreck), folk = this.folk; this.falls = this.falls.filter((f) => !f.wreck); this.folk = []; this.clear(); this.falls = wrecks; this.folk = folk; if (g.cup) this.reset(); else if (n > 1) { this.ammo = Math.min(9, this.ammo + (this.duo ? 3 : 2)); this.health = Math.min(100, this.health + [15, 8, 5][this.level]); }
     g.state = 'play'; this.queue = this.plan(n); this.next = 1.6; this.time = 0; this.on = true; g.show(g.big); g.net?.send('wave', n); g.sound.begin(); g.world.hour(n); this.draw();
     this.banner(n); const two = this.duo && !g.net?.on && n === 1; g.after(two ? 6 : n < 3 ? 4 : 3, () => { if (this.on) g.big.visible = false; });
   }
@@ -93,7 +93,7 @@ export class Beach {
   lob(from, v, dmg, by) { const miss = Math.random() < .25, mx = rnd(-11, 11) * (by === 'ship' ? 2 : 1), mz = by === 'ship' ? rnd(-62, -8) : rnd(-15, -7), wet = -mz > SHORE + 1.5, f = this.add('shell', { from: from.clone(), wet, to: miss ? V(mx, wet ? SEA : H(mx, mz) + .2, mz) : V(rnd(-2.4, 2.4), .3, -3.6), v: v * this.pace, dmg: miss ? 0 : dmg * 4 / 3, miss, t: 0 }); f.p.copy(from); if (by === 'tank') { const y = H(from.x, from.z); for (let i = 0; i < 5; i++) this.blast.dust(V(from.x + rnd(-2.2, 2.2), y + .3, from.z + rnd(-1, 2.4)), 1.5); } f.len = f.from.distanceTo(f.to); const d = this.toMe(from); this.g.sound.boom(from, by === 'ship' ? .8 : .5, 'gun'); this.blast.muzzle(from, d, 6); this.blast.puff(from, { c: [.5, .47, .43], s: 1, to: 4.6, life: 1.4, v: d.multiplyScalar(5), a: .55 }); this.g.sound.whistle(from, f.len / f.v); }
   /** Tracers end on the wall, to the side of the player, never in the face. */
   strafe(from, dmg) { const s = pick([-1, 1]), to = V(s * rnd(this.duo ? 1.7 : 1, 2.6), rnd(.2, .9), -2.1); this.streak(from, to, 130, ENEMY, .06); this.blast.muzzle(from, this.toMe(from), 1.6); this.g.sound.zip(from, to); this.g.after(from.distanceTo(to) / 130, () => { if (!this.on) return; this.blast.puff(to, { c: [.66, .63, .57], s: .12, to: .8, life: .8, v: V(rnd(-.3, .3), .5, -.8), a: .55 }); if (Math.random() < .4) this.blast.spark(to, 2, .25); this.hurt(dmg, .3); }); }
-  hurt(n, k = 1) { if (!this.on) return; this.health -= n * HURT[this.level] * (1 + (this.g.round - 1) * .07); this.red = Math.max(this.red, k); if (k > .5) { this.g.sound.hurt(); this.place.shake(1); this.blast.ceiling(8); } this.g.onHurt?.(k); this.g.net?.send('hurt', k); this.dirty = true; if (this.health <= 0) this.fall(); }
+  hurt(n, k = 1) { if (!this.on) return; this.health -= n * HURT[this.level] * (1 + (this.g.round - 1) * .14); this.red = Math.max(this.red, k); if (k > .5) { this.g.sound.hurt(); this.place.shake(1); this.blast.ceiling(8); } this.g.onHurt?.(k); this.g.net?.send('hurt', k); this.dirty = true; if (this.health <= 0) this.fall(); }
   move(f, dt) {
     const g = this.g, m = f.m, B = this.blast; f.age += dt; f.wait -= dt;
     if (f.k === 'boat') {
@@ -142,7 +142,7 @@ export class Beach {
   damage(f, n, w) { if (this.g.net?.guest) { this.g.net.send('hit', f.id); return false; } if (!this.foes.includes(f)) return true; f.hp -= n; if (f.hp > 0) return false; this.kill(f, w); return true; }
   kill(f, w = this.guns[0]) {
     const g = this.g, B = this.blast, pts = K[f.k].pts; this.foes.splice(this.foes.indexOf(f), 1); this.dirty = true; if (this.sum == null) { g.score += pts; w.score += pts; if (f.k !== 'shell') g.fx.text(V(f.c.x, f.c.y + 2.6, f.c.z), '+' + pts, w.tag, clamp(f.c.length() / 13, .7, 7)); } else { this.sum += pts; this.got++; } if (w === this.mine || !g.net?.on) g.onHit?.(); else g.net.send('pling');
-    if (f.k === 'crate') { g.scene.remove(f.m); B.chunk(f.p, 12, 5, .22); B.trail(f.p, 1, [.6, .52, .4], 1.1, .7); this.health = Math.min(100, this.health + 20); this.ammo = Math.min(9, this.ammo + 3); g.sound.streak(); g.fx.text(V(f.c.x, f.c.y + 3, f.c.z), 'תיקון ופגזים!', '#8fe14f', clamp(f.c.length() / 13, 1, 3), 'rtl'); return; }
+    if (f.k === 'crate') { g.scene.remove(f.m); B.chunk(f.p, 12, 5, .22); B.trail(f.p, 1, [.6, .52, .4], 1.1, .7); this.health = Math.min(100, this.health + [20, 14, 10][this.level]); this.ammo = Math.min(9, this.ammo + 3); g.sound.streak(); g.fx.text(V(f.c.x, f.c.y + 3, f.c.z), 'תיקון ופגזים!', '#8fe14f', clamp(f.c.length() / 13, 1, 3), 'rtl'); return; }
     if (f.k === 'shell') { g.scene.remove(f.m); B.boom(f.p, .45, 'air'); g.sound.blow(f.p, 'small'); return; }
     if (f.k === 'plane' && this.people) this.bail(f); if (f.m.crew && this.people) { /* the crew jumps off, and a moment later the jeep blows up */ this.leap(f); B.spark(f.c, 5, .8); B.flame(f.c, 1); this.falls.push({ m: f.m, k: f.k, f, t: 0, wreck: true, fuse: .6, goal: f.p.clone(), now: f.now || 0, fire: 0, soot: 0, s: 0 }); return; } this.burst(f);
   }
@@ -197,7 +197,7 @@ export class Beach {
   update(dt) {
     const g = this.g, B = this.blast, far = g.net?.guest; if (far) g.net.put(); else if (this.on) {
       this.time += dt; this.next -= dt; { const n = Math.floor((19.74 - 1.571 + this.place.U.uT.value * 1.05) / 6.2832); if (n !== this.wv) { this.wv = n; g.sound.wash(V(rnd(-28, 28), SEA, -47)); } } if ((this.away = (this.away ?? 3) - dt) < 0) { this.away = rnd(4, 12); const q = V(rnd(-300, 300), rnd(2, 10), rnd(-460, -330)); g.sound.far(q); B.puff(q, { k: 5, add: 1, c: [2.6, 1.7, .9], s: 34, to: 52, life: .14, a: .8, in: 0 }); B.puff(q, { k: 4, add: 1, c: [1.3, .6, .2], s: 60, to: 80, life: .3, a: .35, in: 0 }); } const alive = this.foes.filter((f) => f.k !== 'crate' && !(f.k === 'boat' && f.step === 'out')).length; if (!alive && this.queue.length) this.next = Math.min(this.next, .5);
-      if (this.next <= 0 && this.queue.length) { if (this.spawn(this.queue[0])) { this.queue.shift(); this.next = clamp(6 - g.round * .38, 1.7, 6) * GAP[this.level] / (this.duo ? MORE : 1); } else this.next = .5; } for (const f of [...this.foes]) { this.move(f, dt); if (!this.on) break; }
+      if (this.next <= 0 && this.queue.length) { if (this.spawn(this.queue[0])) { this.queue.shift(); this.next = clamp(5.4 - g.round * .42, 1.3, 5) * GAP[this.level] / (this.duo ? MORE : 1); } else this.next = .5; } for (const f of [...this.foes]) { this.move(f, dt); if (!this.on) break; }
       if (this.on && !this.queue.length && !alive && this.time > 3 && !this.foes.some((f) => f.k === 'crate')) this.done();
     }
     { const W = this.place.U.uWk.value, S = this.place.U.uWs.value; let n = 0; for (const f of this.foes) { if (n > 4) break; if (f.k === 'boat') { const d = f.step === 'out' ? -1 : 1, v = f.step === 'in' ? 1 : f.step === 'out' ? Math.min(1, (f.back || 0) / 5) : 0; f.wk = THREE.MathUtils.damp(f.wk || 0, v, 1.5, dt); if (f.wk < .02) continue; W[n].set(f.p.x, f.p.z + d * 4.3, 0, d); S[n++].set(f.wk, 1); } else if (f.k === 'ship') { const a = f.m.rotation.y, sx = Math.sin(a), sz = Math.cos(a), d = Math.sign(sx * f.way) || 1; W[n].set(f.p.x + sx * d * 27, f.p.z + sz * d * 27, sx * d, sz * d); S[n++].set(Math.min(1.5, Math.abs(Math.sin(f.yaw)) * 1.5), 3.4); } } for (; n < 5; n++) S[n].x = 0; }

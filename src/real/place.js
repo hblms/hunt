@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, cl, sm, blend } from './kit.js';
-import { sheets } from './sheets.js';
+import { sheets } from './sheets.js'; import { sectors } from './sector.js'; import { handheld } from '../stats.js';
 import { rng } from '../vox.js';
 import { stock, tex, shape, skin, skyAround } from './stock.js';
 import { U as FU, SKY, real, turning as turnShade } from './film.js';
@@ -93,6 +93,8 @@ export class Place {
   /** The bunker. Its light is worked out once: day comes in through the opening and fades towards the back. */
   /** For a headset that cannot keep up: the sand loses its fine bumps. */
   plain() { const m = this.beach.material; if (m.normalMap) { m.normalMap = null; m.needsUpdate = true; } }
+  /** The fine bumps of the sand, on or off. */
+  bumps(on) { const m = this.beach.material; this.fine ||= m.normalMap; const v = on ? this.fine : null; if (m.normalMap !== v) { m.normalMap = v; m.needsUpdate = true; } }
   room() {
     const O = new THREE.Vector3(0, 2, -1.9), t = new THREE.Vector3(), lit = (v, n, c) => { let l; if (v.z < -1.92 || (v.z < -1.42 && n.y > .5 && v.y < 1.6)) l = .72 + .34 * Math.max(0, n.y) + .1 * Math.max(0, -n.x) + (n.z < -.4 ? -.12 : 0); else { t.copy(O).sub(v); t.x *= .55; const d = t.length(), k = Math.max(0, t.dot(n) / d * .62 + .38); l = .1 + 1.25 * k ** 1.5 / (1 + d * d * .42); const e = Math.hypot(v.x + 1.7, v.y - 2.4, v.z - .3); l += .2 / (1 + e * e * 1.6); c.r *= 1 + .16 / (1 + e * e); } l *= .8 + .2 * sm(0, .25, Math.min(v.y + .02, 3 - v.y)); c.multiplyScalar(l * 1.12); }, S = this.S, k = new Kit(2.6, lit, true), p = new Kit(1.4, lit, true), con = '#b3ab9b', wall = (w, h, d, at) => k.b(w, h, d, con, at, [0, 0, 0], { b: 0, seg: [Math.ceil(w * 2.5), Math.ceil(h * 2.5), Math.ceil(d * 2.5)] });
     wall(6.7, 1.25, .5, [0, .32, -1.8]); k.b(6.9, .11, .74, '#5d574c', [0, .98, -1.82], [0, 0, 0], { b: 0, seg: [16, 1, 3] }); for (let i = -6; i <= 6; i++) k.b(.523, .135, .785, '#bfb7a6', [i * .52, .98, -1.82], [0, 0, 0], { b: .01 }); wall(7, .62, .62, [0, 3.24, -1.78]); for (const e of [-1, 1]) { wall(.6, 2, .56, [e * 3.02, 1.98, -1.8]); wall(.3, 3.2, 4.4, [e * 3.4, 1.5, .4]); } wall(6.8, 3.2, .3, [0, 1.5, 2.5]); wall(6.8, .16, 4.2, [0, 3.03, .45]);
@@ -123,12 +125,14 @@ export class Place {
   shadows() { const k = this.key, c = k.shadow.camera, r = this.renderer; k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.bias = -.0005; k.shadow.normalBias = .06; c.left = -58; c.right = 58; c.near = 30; c.far = 290; k.target.position.set(0, 0, -27); r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true; }
   /** For a headset that cannot keep up: no shadows. */
   flat() { if (this.stock && this.key.castShadow) { this.key.castShadow = false; for (const m of this.lit) m.needsUpdate = true; this.beach.material.needsUpdate = true; for (const m of this.land?.mats || []) m.needsUpdate = true; } }
+  /** How fine the shadows are; 0 is none at all. */
+  shade(size) { if (!this.stock) return; const k = this.key, on = size > 0; this.slack = size > 1024 ? 2 : 3; if (on && k.shadow.mapSize.x !== size) { k.shadow.mapSize.set(size, size); k.shadow.map?.dispose(); k.shadow.map = null; this.renderer.shadowMap.needsUpdate = true; } if (k.castShadow === on) return; k.castShadow = on; for (const m of [...this.lit, this.beach.material, ...(this.land?.mats || [])]) m.needsUpdate = true; }
   /** Steel crosses, palms and stones on the sand. */
   props(R) {
-    const o = new THREE.Object3D(), many = (name, far, mat, list, shade = true) => { const m = new THREE.InstancedMesh(shape(name, 'body', far), mat, list.length); list.forEach(([x, z, s, yaw, dy = 0, tilt = 0], i) => { o.position.set(x, H(x, z) + dy, z); o.rotation.set(tilt, yaw, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = shade; m.receiveShadow = true; m.frustumCulled = false; this.g.add(m); return m; }, M = this.M;
-    const X = []; for (const x of [-40, -31, -22.5, -13.5, -4.5, 4.5, 13.5, 22.5, 31, 40]) for (const dx of [-1.15, 1.15]) X.push([x + dx, -29 + Math.sin(x * 3 + dx) * 2.4, .95 + R() * .15, R() * 6, -.06]); many('hedgehog', 0, M.skin('hedgehog'), X);
+    const o = new THREE.Object3D(), many = (name, far, mat, list, shade = true) => { const m = new THREE.InstancedMesh(shape(name, 'body', far), mat, list.length); list.forEach(([x, z, s, yaw, dy = 0, tilt = 0], i) => { o.position.set(x, H(x, z) + dy, z); o.rotation.set(tilt, yaw, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = shade; m.receiveShadow = true; const L = sectors(m, 12); this.g.add(...L); return L; }, M = this.M;
+    const X = []; for (const x of [-40, -31, -22.5, -13.5, -4.5, 4.5, 13.5, 22.5, 31, 40]) for (const dx of [-1.15, 1.15]) X.push([x + dx, -29 + Math.sin(x * 3 + dx) * 2.4, .95 + R() * .15, R() * 6, -.06]); many('hedgehog', handheld ? 1 : 0, M.skin('hedgehog'), X);
     const st = []; for (let i = 0; i < 16; i++) { const z = -7 - R() * 29, x = (R() - .5) * -z * 2.6; st.push([x, z, .16 + R() ** 2 * .5, R() * 6, -.03]); } many('stone', 1, M.skin('stone'), st);
-    const pd = new THREE.MeshDepthMaterial({ map: tex('palm_d'), alphaTest: .4 }), near = many('palm', 0, M.skin('palm'), [[-13.6, -10.5, .9, 1.2, -.15], [15.6, -11, .96, 4.1, -.15]]), far = many('palm', 1, M.skin('palm'), [[-19.5, -14, .8, 2.6, -.15], [20.4, -14.5, .84, .4, -.15], [-39, -23, .95, 5, -.15], [41, -24, .9, 3.3, -.15]]); near.customDepthMaterial = far.customDepthMaterial = pd;
+    const pd = new THREE.MeshDepthMaterial({ map: tex('palm_d'), alphaTest: .4 }), near = many('palm', handheld ? 1 : 0, M.skin('palm'), [[-13.6, -10.5, .9, 1.2, -.15], [15.6, -11, .96, 4.1, -.15]]), far = many('palm', 1, M.skin('palm'), [[-19.5, -14, .8, 2.6, -.15], [20.4, -14.5, .84, .4, -.15], [-39, -23, .95, 5, -.15], [41, -24, .9, 3.3, -.15]]); for (const m of [...near, ...far]) m.customDepthMaterial = pd;
   }
   /** Things in the bunker: sandbags on the wall and boxes of rounds by the gun. */
   inside(R) {
@@ -148,5 +152,5 @@ export class Place {
   }
   /** Something hit the bunker: the lamp swings. */
   shake(k) { this.flick = Math.max(this.flick || 0, Math.min(1, k)); this.sw[1] += (Math.random() - .5) * k * 3; this.sw[3] += (Math.random() < .5 ? -1 : 1) * k * 1.6; }
-  update(t, dt) { this.U.uT.value = t % 3600; if (this.stock && this.flick) { /* a hit loosens the lamp's wire: it flickers for a moment */ this.flick *= Math.exp(-dt * 1.3); if (this.flick < .02) this.flick = 0; FU.uLamp.value.setRGB(1.7, 1.15, .6).multiplyScalar((this.now?.lamp ?? 1) * (1 - Math.min(.92, this.flick * 1.5 * Math.abs(Math.sin(t * 61) * Math.sin(t * 17.3))))); } if (this.stock) { FU.uT.value = t % 3600; this.fl = (this.fl || 0) * Math.exp(-dt * 24); FU.uFl.value.setRGB(3, 2.1, 1.1).multiplyScalar(this.fl); this.renderer.shadowMap.needsUpdate = ((this.fr = (this.fr || 0) + 1) & 1) === 0; } if (this.k < 1) { this.k += dt / 2.4; this.light(this.k >= 1 ? 1 : Math.min(1, dt * 2.4)); } const s = this.sw; for (const i of [0, 2]) { s[i + 1] += (-s[i] * 19 - s[i + 1] * .7) * dt; s[i] = cl(s[i] + s[i + 1] * dt, -.7, .7); } this.lamp.rotation.set(s[0], 0, s[2]); }
+  update(t, dt) { this.U.uT.value = t % 3600; if (this.stock && this.flick) { /* a hit loosens the lamp's wire: it flickers for a moment */ this.flick *= Math.exp(-dt * 1.3); if (this.flick < .02) this.flick = 0; FU.uLamp.value.setRGB(1.7, 1.15, .6).multiplyScalar((this.now?.lamp ?? 1) * (1 - Math.min(.92, this.flick * 1.5 * Math.abs(Math.sin(t * 61) * Math.sin(t * 17.3))))); } if (this.stock) { FU.uT.value = t % 3600; this.fl = (this.fl || 0) * Math.exp(-dt * 24); FU.uFl.value.setRGB(3, 2.1, 1.1).multiplyScalar(this.fl); this.renderer.shadowMap.needsUpdate = (this.fr = (this.fr || 0) + 1) % (this.slack || 2) === 0; } if (this.k < 1) { this.k += dt / 2.4; this.light(this.k >= 1 ? 1 : Math.min(1, dt * 2.4)); } const s = this.sw; for (const i of [0, 2]) { s[i + 1] += (-s[i] * 19 - s[i + 1] * .7) * dt; s[i] = cl(s[i] + s[i + 1] * dt, -.7, .7); } this.lamp.rotation.set(s[0], 0, s[2]); }
 }
