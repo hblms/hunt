@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Geo, solid } from './vox.js';
-import { Kit } from './real/kit.js';
+import { Kit } from './real/kit.js'; import { HE, tr } from './lang.js';
 
 // calmer colours for the beach
 const CALM = { '#ffe14a': '#f1d489', '#8fe14f': '#a9cc83', '#ff7a3a': '#e8955c', '#ffffff': '#f1ecdc', '#ff5a43': '#e2654c', '#50505e': '#3a3f3a', '#6fb8ff': '#8fbbe0' };
@@ -25,14 +25,20 @@ export class Pix {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w * scale, h * scale), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: !overlay, depthWrite: false, fog: false })); if (overlay) this.mesh.renderOrder = 20;
   }
   draw(fn) { this.g.clearRect(0, 0, this.w, this.h); fn(this); this.tex.needsUpdate = true; return this; }
-  text(t, x, y, px, col, { align = 'center', dir = 'rtl', outline } = {}) {
+  /** In English a sign is laid out the other way round: what was on the right is on the left. */
+  side(x, w = 0) { return HE ? x : this.w - x - w; }
+  text(t, x, y, px, col, o = {}) {
+    if (HE) return this.put(t, x, y, px, col, o); const s = tr(t), al = { left: 'right', right: 'left' }[o.align] || 'center'; x = this.w - x;
+    ruler.font = `800 ${px}px Assistant, sans-serif`; ruler.direction = 'ltr'; const wide = ruler.measureText(s).width, room = (al === 'center' ? 2 * Math.min(x, this.w - x) : al === 'left' ? this.w - x : x) - (o.outline ? 6 : 8); if (s !== t && wide > room) px = Math.max(9, px * room / wide); return this.put(s, x, y, this.k > 1 ? px : Math.floor(px), col, { ...o, align: al, dir: 'ltr' });
+  }
+  put(t, x, y, px, col, { align = 'center', dir = 'rtl', outline } = {}) {
     if (this.k > 1) { const g = this.g; g.font = `700 ${px * .94}px Assistant, sans-serif`; g.direction = dir; g.textAlign = align; g.textBaseline = 'middle'; if (outline) { g.lineJoin = 'round'; g.lineWidth = px * .16; g.strokeStyle = 'rgba(20,18,14,.8)'; g.strokeText(t, x, y + px * .04); } g.fillStyle = CALM[col] || col; g.fillText(t, x, y + px * .04); return this; }
-    if (outline) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1]]) this.text(t, x + a, y + b, px, outline, { align, dir });
+    if (outline) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [-1, 1]]) this.put(t, x + a, y + b, px, outline, { align, dir });
     if (/^[\d,+]+$/.test(t)) { const G = [...t].map((c) => glyph(c, px, col)), w = G.reduce((a, c) => a + c.adv, 0); let at = Math.round(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x); for (const c of G) { this.g.drawImage(c, at - c.pad, Math.round(y - c.height / 2)); at += c.adv; } return this; }
     const c = glyph(t, px, col, dir), w = c.adv; this.g.drawImage(c, Math.round(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x) - c.pad, Math.round(y - c.height / 2)); return this;
   }
-  rect(x, y, w, h, col) { this.g.fillStyle = this.k > 1 ? CALM[col] || col : col; this.g.fillRect(x, y, w, h); return this; }
-  icon(rows, x, y, col, k = 1) { this.g.fillStyle = col; rows.forEach((r, b) => [...r].forEach((v, a) => v === '#' && this.g.fillRect(x + a * k, y + b * k, k, k))); return this; }
+  rect(x, y, w, h, col) { x = this.side(x, w); this.g.fillStyle = this.k > 1 ? CALM[col] || col : col; this.g.fillRect(x, y, w, h); return this; }
+  icon(rows, x, y, col, k = 1) { x = this.side(x, rows[0].length * k); this.g.fillStyle = col; rows.forEach((r, b) => [...r].forEach((v, a) => v === '#' && this.g.fillRect(x + a * k, y + b * k, k, k))); return this; }
 }
 
 /** A wooden sign: frame, posts and a pixel face. Signs can be shot at. */

@@ -1,5 +1,5 @@
 // Any two devices in one battle, using only what each of them has: node test/two.mjs [vr|phone|pc] [vr|phone|pc] [address]. The first opens, the second shoots the number in. The server runs as for net.mjs.
-import fs from 'node:fs'; import path from 'node:path'; import { open, wait, root } from './common.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { open, wait, root, thumbs } from './common.mjs';
 const [ka, kb] = [process.argv[2] || 'vr', process.argv[3] || 'vr'], url = process.argv.find((a) => a.startsWith('http')), tag = `two-${ka}-${kb}`; let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'BAD ', n, x); };
 const inject = fs.readFileSync(path.join(root, 'node_modules/iwer/build/iwer.min.js'), 'utf8') + `;(()=>{const d=new IWER.XRDevice(IWER.metaQuest2);d.installRuntime({forceInstall:true});window.dev=d;d.position.set(0,1.62,0);localStorage.setItem('hunt-lesson','1');})();`;
 const device = async (kind) => {
@@ -11,7 +11,7 @@ const device = async (kind) => {
   // a finger does not hover: every shot at a sign is one tap where the sign is seen
   const shoot = async (js, rest = 850) => { if (kind === 'phone') { const v = await at(js); await p.touchscreen.tap(...v); await wait(400); } else { await aim(js, vr ? 6 : 24); if (vr) { await trigger(1); await wait(60); await trigger(0); } else { const v = await at(js); await p.mouse.click(...v); } } await wait(rest); };
   // holds fire on a machine for a while, following it
-  const hold = async (js, n) => { let v = await at(js), f; if (vr) { await aim(js); await trigger(1); } else if (kind === 'pc') { await aim(js, 20); await p.mouse.down(); } else f = await p.touchscreen.touchStart(...v); for (let i = 0; i < n; i++) { if (vr) await aim(js, 1); else { v = await at(js); if (!v) break; if (kind === 'pc') await p.mouse.move(...v); else await f.move(...v); await wait(25); } } if (vr) await trigger(0); else if (kind === 'pc') await p.mouse.up(); else await f.end(); };
+  const hold = async (js, n) => { if (kind === 'phone') return thumbs(p, () => at(js), n); let v = await at(js), f; if (vr) { await aim(js); await trigger(1); } else if (kind === 'pc') { await aim(js, 20); await p.mouse.down(); } else f = await p.touchscreen.touchStart(...v); for (let i = 0; i < n; i++) { if (vr) await aim(js, 1); else { v = await at(js); if (!v) break; if (kind === 'pc') await p.mouse.move(...v); else await f.move(...v); await wait(25); } } if (vr) await trigger(0); else if (kind === 'pc') await p.mouse.up(); else await f.end(); };
   const until = (js, ms = 15000) => p.waitForFunction((js) => new Function('game', 'beach', 'net', 'return ' + js)(hunt.game, hunt.beach, hunt.net), { timeout: ms }, js).then(() => true, () => false); return { ...x, kind, get, aim, shoot, hold, until };
 };
 const [A, B] = await Promise.all([device(ka), device(kb)]);

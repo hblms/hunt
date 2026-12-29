@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Board, DUCK, PLATE, CLOCK, SHELL, CROSS } from './pixel.js'; import { art } from './signs.js';
 import { makeDuck, makePlate, makeBeaver, makeButterfly, makeBull } from './models.js';
 import { TRAPS } from './world.js';
-import { Beach } from './beach.js'; import { track } from './stats.js';
+import { Beach } from './beach.js'; import { track } from './stats.js'; import { HE } from './lang.js';
 
 const PER = 8, rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 export const LEVELS = [{ name: 'קל', speed: .72, spread: .05, need: -1, life: 1.3 }, { name: 'רגיל', speed: 1, spread: .026, need: 0, life: 1 }, { name: 'קשה', speed: 1.2, spread: .014, need: 0, life: .85 }];
@@ -12,6 +12,8 @@ export const waves = (r) => (r === 1 ? [1, 1, 1, 1, 2, 2] : r === 2 ? [1, 1, 2, 
 const W = '#ffffff', G = '#8fe14f', Y = '#ffe14a', DIM = '#50505e', O = '#ff7a3a';
 const store = { get: (k) => { try { return +localStorage.getItem('hunt-' + k) || 0; } catch { return 0; } }, set: (k, v) => { try { localStorage.setItem('hunt-' + k, v); } catch { /* private browsing */ } } };
 const has = (k) => { try { return localStorage.getItem('hunt-' + k) !== null; } catch { return false; } };
+/** Pairs of signs change places in English, so that the first one is on the side where reading starts. */
+const E = HE ? 1 : -1;
 const TEAM = [['האדום', '#ff5a43'], ['הכחול', '#6fb8ff']];
 const num = (n) => n.toLocaleString('en-US');
 
@@ -22,13 +24,13 @@ export class Game {
     this.panel = add(new Board(400, 72, .0095), [-1.02, .98, -4.3], 0, -.2);
     // the first menu stands in the bunker. The beach is the game; the three small ones wait on the sill
     const sign = (w, h, k, at, posts = 0) => { const b = new Board(w, h, k, { posts }), e = Math.min(.035, h * k * .09) * 1.6; b.half = [w * k / 2 + e, h * k / 2 + e]; b.real(true); return add(b, ...at); }, card = (x, k, pic, name, note) => sign(200, 130, k, [[x, 2.2, -6.2]]).draw((p) => { art(p, pic, 100, 35, .84); p.text(name, 100, 84, 27, W); if (note) p.text(note, 100, 112, 15.5, G); });
-    this.title = sign(300, 54, .0145, [[0, 3.82, -6.2]]); this.bBeach = card(1.95, .0172, 'one', 'שחקן אחד'); this.bTwo = card(-1.95, .0172, 'two', 'שני שחקנים'); this.wKeys = card(3.35, .0155, 'keys', 'במחשב הזה', 'אחד בעכבר, אחד במקלדת'); this.wNet = card(0, .0155, 'vr', '', ''); this.wOpen = card(1.95, .0172, 'open', 'לפתוח קרב', 'מקבלים מספר'); this.wJoin = card(-1.95, .0172, 'join', 'להצטרף', 'יורים את המספר'); this.wTurns = card(-3.35, .0155, 'turns', 'לפי תור');
+    this.title = sign(300, 54, .0145, [[0, 3.82, -6.2]]); this.bBeach = card(E * 1.95, .0172, 'one', 'שחקן אחד'); this.bTwo = card(E * -1.95, .0172, 'two', 'שני שחקנים'); this.wKeys = card(3.35, .0155, 'keys', 'במחשב הזה', 'אחד בעכבר, אחד במקלדת'); this.wNet = card(0, .0155, 'vr', '', ''); this.wOpen = card(E * 1.95, .0172, 'open', 'לפתוח קרב', 'מקבלים מספר'); this.wJoin = card(E * -1.95, .0172, 'join', 'להצטרף', 'יורים את המספר'); this.wTurns = card(-3.35, .0155, 'turns', 'לפי תור');
     // a number is shot in, digit by digit, so no keyboard is needed
     this.wCode = sign(200, 130, .0172, [[-1.95, 2.6, -6.2]]); this.keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '<', '0'].map((k, i) => { const b = sign(60, 42, .0145, [[.72 + (i % 3) * 1.04, 3.72 - (i / 3 | 0) * .77, -6.2]]).draw((p) => p.text(k === '<' ? 'מחיקה' : k, 30, 21, k === '<' ? 17 : 32, k === '<' ? Y : W)); b.key = k; return b; });
-    const side = (e, dx, y) => [[e * .93 + Math.cos(.42) * dx, y, -1.23 + e * Math.sin(.42) * dx], -e * .42, -.3], toy = (dx, name, pic) => sign(62, 58, .00246, side(1, dx, 1.18)).draw((p) => { p.icon(pic, 14.5, 8, O, 3); p.text(name, 31, 46, 14, W); }); this.bDucks = toy(.189, 'ברווזים', DUCK); this.bPlates = toy(0, 'צלחות', PLATE); this.bMix = toy(-.189, 'דקה אחת', CLOCK); this.toys = sign(216, 30, .00246, side(1, 0, 1.322)).draw((p) => p.text('משחקי בונוס קטנים', 108, 15, 17, G)); this.bBack = sign(120, 42, .0037, side(1, 0, 1.12)).draw((p) => p.text('חזרה', 60, 21, 25, Y));
+    const side = (e, dx, y) => [[e * .93 + Math.cos(.42) * dx, y, -1.23 + e * Math.sin(.42) * dx], -e * .42, -.3], toy = (dx, name, pic) => sign(62, 58, .00246, side(1, dx, 1.18)).draw((p) => { p.icon(pic, 14.5, 8, O, 3); p.text(name, 31, 46, 14, W); }); this.bDucks = toy(E * .189, 'ברווזים', DUCK); this.bPlates = toy(0, 'צלחות', PLATE); this.bMix = toy(E * -.189, 'דקה אחת', CLOCK); this.toys = sign(216, 30, .00246, side(1, 0, 1.322)).draw((p) => p.text('משחקי בונוס קטנים', 108, 15, 17, G)); this.bBack = sign(120, 42, .0037, side(1, 0, 1.12)).draw((p) => p.text('חזרה', 60, 21, 25, Y));
     this.big = add(new Board(320, 150, .0155, { posts: 0 }), [0, 3.1, -6.4]);
-    this.bAgain = add(new Board(150, 50, .0155), [1.4, 1.42, -6.1]).draw((p) => p.text('עוד פעם', 75, 25, 28, G)); this.bMenu = add(new Board(150, 50, .0155), [-1.4, 1.42, -6.1]).draw((p) => p.text('תפריט', 75, 25, 28, Y));
-    this.bOn = add(new Board(150, 50, .0155), [1.4, 1.42, -6.1]).draw((p) => p.text('להמשיך', 75, 25, 28, G)); this.bSkip = add(new Board(120, 44, .0125), [3.5, 1.15, -5.4], -.5).draw((p) => p.text('דילוג', 60, 22, 26, Y)); const opt = (i) => sign(146, 40, .003, side(-1, 0, 1.322 - i * .157)); this.oLevel = opt(0); this.oSound = opt(1); this.oPeople = opt(2); this.oHelp = sign(177, 36, .003, side(1, 0, 1.025)).draw((p) => p.text('איך משחקים', 88, 18, 20, Y)); this.people = store.get('people'); this.bNext = add(new Board(190, 50, .0155), [0, 1.42, -6.1]).draw((p) => p.text('מתחילים!', 95, 25, 30, G)); this.options(); this.boards = [this.panel, this.title, this.bBeach, this.bTwo, this.wKeys, this.wNet, this.wTurns, this.wOpen, this.wJoin, this.wCode, ...this.keys, this.bBack, this.toys, this.bDucks, this.bPlates, this.bMix, this.big, this.bAgain, this.bOn, this.bMenu, this.oLevel, this.oSound, this.oPeople, this.oHelp, this.bNext, this.bSkip];
+    this.bAgain = add(new Board(150, 50, .0155), [E * 1.4, 1.42, -6.1]).draw((p) => p.text('עוד פעם', 75, 25, 28, G)); this.bMenu = add(new Board(150, 50, .0155), [E * -1.4, 1.42, -6.1]).draw((p) => p.text('תפריט', 75, 25, 28, Y));
+    this.bOn = add(new Board(150, 50, .0155), [E * 1.4, 1.42, -6.1]).draw((p) => p.text('להמשיך', 75, 25, 28, G)); this.bSkip = add(new Board(120, 44, .0125), [3.5, 1.15, -5.4], -.5).draw((p) => p.text('דילוג', 60, 22, 26, Y)); const opt = (i) => sign(146, 40, .003, side(-1, 0, 1.322 - i * .157)); this.oLevel = opt(0); this.oSound = opt(1); this.oPeople = opt(2); this.oHelp = sign(177, 36, .003, side(1, 0, 1.025)).draw((p) => p.text('איך משחקים', 88, 18, 20, Y)); this.people = store.get('people'); this.bNext = add(new Board(190, 50, .0155), [0, 1.42, -6.1]).draw((p) => p.text('מתחילים!', 95, 25, 30, G)); this.options(); this.boards = [this.panel, this.title, this.bBeach, this.bTwo, this.wKeys, this.wNet, this.wTurns, this.wOpen, this.wJoin, this.wCode, ...this.keys, this.bBack, this.toys, this.bDucks, this.bPlates, this.bMix, this.big, this.bAgain, this.bOn, this.bMenu, this.oLevel, this.oSound, this.oPeople, this.oHelp, this.bNext, this.bSkip];
     this.beaver = makeBeaver(); this.beaver.position.set(3.7, -2, -8.4); this.beaver.rotation.y = -.4; scene.add(this.beaver); this.beaverT = -1; this.no = new Board(118, 32, .019, { posts: .5 }).draw((p) => p.text('לא לירות!', 59, 16, 25, '#ff5a43')); this.no.position.set(0, 2.2, 0); this.beaver.add(this.no);
     this.flies = [0, 1, 2, 3].map((i) => { const m = makeButterfly(i); scene.add(m); return { m, s: rnd(0, 50), r: 1.5 + i * .45, a: [-1.05, -.75, .75, 1.05][i] }; });
     const sm = new THREE.MeshBasicMaterial({ color: '#0c2a12', transparent: true, opacity: .34, depthWrite: false, fog: false }), sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2); this.shades = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(sg, sm); m.visible = false; m.position.y = .03; scene.add(m); return m; }); this.falling = [];
@@ -59,11 +61,11 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   arrive(n) { this.dial(); for (const k of n) this.press(k); }
   /** The other way in: shoot the four digits that the first device shows. */
   dial() {
-    this.duo = this.turns = 0; this.state = 'menu'; this.page = 'dial'; this.typed = ''; this.busy = false; this.pad('המספר שבמכשיר השני', 'יורים בספרות', G); this.show(this.wCode, ...this.keys, this.bBack);
+    this.duo = this.turns = 0; this.state = 'menu'; this.page = 'dial'; this.typed = ''; this.busy = false; this.pad('המספר שבמכשיר השני', this.touch ? 'נוגעים בספרות' : 'יורים בספרות', G); this.show(this.wCode, ...this.keys, this.bBack);
   }
   pad(a, c, col) { this.wCode.draw((p) => { p.text(a, 100, 22, 17, W); p.text([0, 1, 2, 3].map((i) => this.typed[i] || '•').join(' '), 100, 66, 44, Y, { dir: 'ltr' }); const L = c.split('|'); L.forEach((t, i) => p.text(t, 100, 110 + (i - (L.length - 1) / 2) * 19, 16, col)); }); }
   press(k) {
-    if (this.page !== 'dial' || this.busy) return; if (this.typed.length > 3) this.typed = ''; this.typed = k === '<' ? this.typed.slice(0, -1) : this.typed + k; this.sound.empty(); if (this.typed.length < 4) return this.pad('המספר שבמכשיר השני', 'יורים בספרות', G);
+    if (this.page !== 'dial' || this.busy) return; if (this.typed.length > 3) this.typed = ''; this.typed = k === '<' ? this.typed.slice(0, -1) : this.typed + k; this.sound.empty(); if (this.typed.length < 4) return this.pad('המספר שבמכשיר השני', this.touch ? 'נוגעים בספרות' : 'יורים בספרות', G);
     this.busy = true; this.pad('המספר שבמכשיר השני', 'מתחברים…', Y); this.net.join(this.typed, (what, why) => {
       if (what === 'met') return this.joined(); if (what !== 'fail') return; this.busy = false; track('battle_failed', { why: why || 'server' }); this.pad('לא התחברנו', { none: 'אין קרב עם המספר הזה|לבדוק ולירות שוב', taken: 'מכשיר אחר כבר הצטרף|צריך מספר חדש', version: 'לרענן את הדף|בשני המכשירים', path: 'המספר נכון. האם שניהם|על אותה רשת Wi-Fi?' }[why] || 'אין קשר עם השרת|יש חיבור לאינטרנט?', O);
     });
@@ -116,7 +118,7 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   get touch() { return !this.vr && matchMedia('(pointer: coarse)').matches; }
   guide() {
     track('help');
-    this.state = 'menu'; this.page = 'help'; const L = this.vr ? [['אש', 'להחזיק את ההדק'], ['פגז', 'ההדק ביד השנייה'], ['זווית התותח', 'הסטיק למעלה או למטה'], ['לפנות קדימה', 'לחיצה על הסטיק'], ['עצירה', 'כפתור B או Y']] : this.touch ? [['אש', 'להחזיק אצבע על המסך'], ['פגז', 'לגעת באצבע שנייה'], ['עצירה', 'הכפתור בפינה למעלה']] : [['אש', 'להחזיק את העכבר'], ['פגז', 'רווח או לחצן ימני'], ['מקלדת', 'חצים, רווח = אש'], ['הפגז שלו', 'מקש Enter'], ['עצירה', 'מקש Esc']];
+    this.state = 'menu'; this.page = 'help'; const L = this.vr ? [['אש', 'להחזיק את ההדק'], ['פגז', 'ההדק ביד השנייה'], ['זווית התותח', 'הסטיק למעלה או למטה'], ['לפנות קדימה', 'לחיצה על הסטיק'], ['עצירה', 'כפתור B או Y']] : this.touch ? [['לכוון', 'לגרור אצבע על המסך'], ['אש', 'להחזיק את הכפתור הגדול'], ['פגז', 'הכפתור הקטן'], ['עצירה', 'הכפתור בפינה למעלה']] : [['אש', 'להחזיק את העכבר'], ['פגז', 'רווח או לחצן ימני'], ['מקלדת', 'חצים, רווח = אש'], ['הפגז שלו', 'מקש Enter'], ['עצירה', 'מקש Esc']];
     this.say((p) => L.forEach(([a, b], i) => { const y = 75 + (i - (L.length - 1) / 2) * 27; p.text(a, 312, y, 21, Y, { align: 'right' }); p.text(b, 196, y, 19, W, { align: 'right' }); })); this.show(this.big, this.bMenu);
   }
   // ---- the first lesson
@@ -137,7 +139,7 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   // ---- a contest: everyone plays the same rounds, one after the other
   turn() {
     const c = this.cup, [name, col] = TEAM[c.who], first = !c.leg && !c.who; this.clear(); this.state = 'pass'; this.round = c.legs[c.leg]; this.score = c.scores[c.who]; this.shells = 2; this.streak = 0; this.results = []; this.show(this.big, this.bNext); this.world.hour(this.mode === 'mix' ? 9 : this.round);
-    this.say((p) => { p.text(`התור של ${name}`, 160, 32, 42, col); p.text(first ? 'משחקים לפי תור' : this.vr ? 'להעביר את המשקפיים' : 'להעביר את העכבר', 160, 76, 27, W); if (first) p.text('שני גלים לכל אחד', 160, 118, 24, G); else c.scores.forEach((s, i) => { const w = 300 / c.n, x = 160 + ((c.n - 1) / 2 - i) * w; p.text(num(s), x, 116, 25, TEAM[i][1], { dir: 'ltr' }); if (i === c.who) p.rect(Math.round(x - w * .36), 134, Math.round(w * .72), 3, TEAM[i][1]); }); });
+    this.say((p) => { p.text(`התור של ${name}`, 160, 32, 42, col); p.text(first ? 'משחקים לפי תור' : this.vr ? 'להעביר את המשקפיים' : this.touch ? 'להעביר את הטלפון' : 'להעביר את העכבר', 160, 76, 27, W); if (first) p.text('שני גלים לכל אחד', 160, 118, 24, G); else c.scores.forEach((s, i) => { const w = 300 / c.n, x = 160 + ((c.n - 1) / 2 - i) * w; p.text(num(s), x, 116, 25, TEAM[i][1], { dir: 'ltr' }); if (i === c.who) p.rect(Math.round(x - w * .36), 134, Math.round(w * .72), 3, TEAM[i][1]); }); });
   }
   turnOver() { const c = this.cup; c.scores[c.who] = this.score; if (++c.who === c.n) { c.who = 0; c.leg++; } if (c.leg < c.legs.length) this.turn(); else this.ranking(); }
   ranking() {
