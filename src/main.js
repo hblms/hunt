@@ -28,6 +28,7 @@ function boot() {
   function reload() { if (st.loading > 0 || game.shells >= 2) return; st.loading = .5; st.dry = 0; sound.open(); buzz(main, .35, 40); }
   // on the beach there is one big gun: hold to fire, and a second button for the cannon
   const fort = () => game.mode === 'beach' && game.state === 'play', beach = game.beach, big = () => { if (!(game.hold > 0) && beach.cannon()) { buzz(main, 1, 140); buzz(other(), 1, 140); } };
+  game.onBlow = (k) => { buzz(main, k, 90 + k * 160); buzz(other(), k, 90 + k * 160); };
   game.onRat = () => { buzz(main, .4, 35); if (held) buzz(other(), .3, 35); }; game.onHurt = (k) => { buzz(main, k, 60 + k * 120); buzz(other(), k, 60 + k * 120); }; game.onHit = () => { st.mark = .22; sound.pling(); };
   function fire() {
     if (fort()) { beach.trigger = true; return; } if (world.name === 'beach') { if (st.cool > 0 || game.hold > 0 || game.state === 'wait') return; st.cool = .24; beach.salute(); buzz(main, .7, 60); if (game.shoot(aim.o, aim.d)) sound.pling(); return; }

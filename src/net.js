@@ -8,7 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), r2 = (n) => Math.
 /** What one side shows and plays is repeated on the other side. Only these, by name. */
 const ECHO = {
   blast: ['puff', 'spark', 'chunk', 'boom', 'hitSand', 'hitSea', 'muzzle', 'trail', 'flame', 'soot', 'dust', 'foam', 'ceiling', 'shellCase', 'mark', 'track', 'wall', 'flares'],
-  sound: ['boom', 'zip', 'whistle', 'tink', 'rat', 'cannon', 'clang', 'thud', 'wash', 'far', 'once', 'radio', 'hurt', 'steam', 'close', 'begin', 'perfect', 'good', 'over', 'streak'],
+  sound: ['blow', 'boom', 'zip', 'whistle', 'tink', 'rat', 'cannon', 'clang', 'thud', 'wash', 'far', 'once', 'radio', 'hurt', 'steam', 'close', 'begin', 'perfect', 'good', 'over', 'streak'],
   fx: ['text', 'burst'], place: ['shake'], beach: ['streak'],
 };
 const enc = (v) => (v === undefined ? { _: 0 } : typeof v === 'number' ? r3(v) : v?.isVector3 ? { $: [r3(v.x), r3(v.y), r3(v.z)] } : Array.isArray(v) ? v.map(enc) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, enc(q)])) : v);
@@ -72,7 +72,7 @@ export class Net {
   // ---- while playing
   event(m) {
     const g = this.g, b = g.beach; if (m[0] === 'hi') return this.met(m[1]); if (m[0] === 'bye') return this.on && this.lost(); if (!this.on) return;
-    if (m[0] === 'do') { if (document.hidden || !ECHO[m[1]]?.includes(m[2]) || g.mode !== 'beach') return; const o = this.at[m[1]]; this.deep++; try { o[m[2]](...dec(m[3])); } finally { this.deep--; } return; }
+    if (m[0] === 'do') { if (document.hidden || !ECHO[m[1]]?.includes(m[2]) || g.mode !== 'beach') return; const o = this.at[m[1]]; if (m[2] === 'blow' && !['small', 'shell'].includes(m[3]?.[1])) g.onBlow?.(m[3][1] === 'ship' ? 1 : .6); this.deep++; try { o[m[2]](...dec(m[3])); } finally { this.deep--; } return; }
     const w = b.guns[1 - b.me], foe = (id) => b.foes.find((f) => f.id === id);
     if (m[0] === 'fire') { b.launch(w, dec(m[1]), dec(m[2]), foe(m[3]) || null, true); if (this.host) { b.ammo = Math.max(0, b.ammo - 1); b.dirty = true; } return; }
     if (m[0] === 'again') { if (this.host && g.state === 'over') g.start('beach'); return; }
