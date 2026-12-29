@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { machine, KINDS } from './real/machines.js';
 
-// A headset and a computer in the same battle. A small server only introduces them with a short number; after that they talk directly.
-// The headset runs the battle and sends where everything is. The computer draws it, runs its own gun, and sends what it hit.
+// Two devices in the same battle: headsets, phones or computers. A small server only introduces them with a short number; after that they talk directly.
+// The device that opened the battle (the host) runs it and sends where everything is. The other one (the guest) draws it, runs its own gun, and sends what it hit.
 const SERVER = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'ws://localhost:8787' : 'wss://hunt.hb-studio-games.workers.dev';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), r2 = (n) => Math.round(n * 100) / 100, r3 = (n) => Math.round(n * 1000) / 1000, near = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k, mix = (a, b, k) => a + (b - a) * k;
 /** What one side shows and plays is repeated on the other side. Only these, by name. */
@@ -31,9 +31,9 @@ export class Net {
   send(...m) { if (this.on) this.out.push(m); }
 
   // ---- the introduction
-  /** The headset asks for a number. tell(what, number) reports: room, in, met, fail. */
+  /** The host asks for a number. tell(what, number) reports: room, in, met, fail. */
   open(tell) { this.leave(); this.role = 'host'; this.tell = tell; this.call('/open'); }
-  /** The computer enters with the number. */
+  /** The guest enters with the number. */
   join(n, tell) { this.leave(); this.role = 'guest'; this.tell = tell; this.call('/join/' + n); }
   call(path) {
     let ws; try { ws = this.ws = new WebSocket(SERVER + path); } catch { return this.fail('server'); } this.wait(12, 'server');
@@ -46,7 +46,7 @@ export class Net {
         else if (q.t === 'ice' && this.pc) { if (this.pc.remoteDescription) await this.pc.addIceCandidate(q.d); else this.ice.push(q.d); }
       } catch (err) { console.warn('connect', err); this.fail('path'); }
     };
-    // a number lives ten minutes; when it ends before anybody came, the headset simply gets a new one
+    // a number lives ten minutes; when it ends before anybody came, the host simply gets a new one
     ws.onclose = (e) => { if (ws !== this.ws || this.on) return; if (this.role === 'host' && e.reason === 'late') return this.call('/open'); if (!this.pc || this.pc.connectionState !== 'connected') this.fail(e.reason === 'gone' ? 'none' : 'server'); };
   }
   wait(s, why) { clearTimeout(this.timer); this.timer = setTimeout(() => !this.on && this.fail(why), s * 1000); }
@@ -76,7 +76,7 @@ export class Net {
     const w = b.guns[1 - b.me], foe = (id) => b.foes.find((f) => f.id === id);
     if (m[0] === 'fire') { b.launch(w, dec(m[1]), dec(m[2]), foe(m[3]) || null, true); if (this.host) { b.ammo = Math.max(0, b.ammo - 1); b.dirty = true; } return; }
     if (this.host) { if (!b.on) return; if (m[0] === 'hit') { const f = foe(m[1]); if (f) b.damage(f, 1, w); } else if (m[0] === 'burst') b.boom(dec(m[1]), foe(m[2]) || null, w); return; }
-    if (m[0] === 'wave') { b.blast.clear(); g.world.hour(+m[1] || 1); } else if (m[0] === 'say') { const ops = m[1].filter((q) => ['text', 'rect'].includes(q[0])); g.say((p) => { for (const [n, ...a] of ops) p[n](...a); }); } else if (m[0] === 'hurt') b.red = Math.max(b.red, +m[1] || 0); else if (m[0] === 'pling') g.onHit?.();
+    if (m[0] === 'wave') { b.blast.clear(); g.world.hour(+m[1] || 1); b.banner(+m[1] || 1); } else if (m[0] === 'say') { const ops = m[1].filter((q) => ['text', 'rect'].includes(q[0])); g.say((p) => { for (const [n, ...a] of ops) p[n](...a); }); } else if (m[0] === 'hurt') { b.red = Math.max(b.red, +m[1] || 0); g.onHurt?.(Math.min(1, +m[1] || 0)); } else if (m[0] === 'pling') g.onHit?.();
   }
   /** Remembers what is drawn on the big sign, so that it can be drawn on the other side too. */
   sign(fn) { if (!this.host || this.g.lobby || this.g.mode !== 'beach') return; const L = [], p = new Proxy({}, { get: (_, n) => (...a) => { L.push([n, ...a]); return p; } }); fn(p); this.send('say', L); }
@@ -95,10 +95,10 @@ export class Net {
     if (this.host) { if (!(q.n <= this.last)) { this.last = q.n; if (Array.isArray(q.g) && q.g.every(Number.isFinite)) this.take(b.guns[1], q.g); } return; }
     if (this.snaps.length && q.n <= this.snaps.at(-1).n) return; const lag = now - q.n; this.lag = this.lag === null ? lag : Math.min(this.lag + .05, lag); q.M = new Map((q.F || []).map((a) => [a[0], a])); this.snaps.push(q); if (this.snaps.length > 40) this.snaps.shift();
   }
-  /** The computer's turn to follow: everything the game shows comes from the headset. */
+  /** The guest follows: everything the game shows comes from the host. */
   follow(dt) {
     const g = this.g, b = g.beach, q = this.snaps.at(-1); g.time += dt; const away = !q || !!q.z || performance.now() - this.heard > 1500, idle = !q || q.s === 'menu', note = away ? 'away' : idle ? 'menu' : q.w ? 'w' + q.w : '';
-    if (note !== this.note) { this.note = note; if (note) g.big.draw((p) => { if (q?.w && !away) p.text('ממשיכים בעוד', 160, 34, 32, W).text(String(q.w), 160, 100, 84, Y); else p.text(away ? 'המשקפיים בהפסקה' : 'מחוברים!', 160, 48, 36, away ? O : G).text(away ? 'הקרב ימשיך כשיחזרו' : 'הקרב מתחיל במשקפיים', 160, 106, 26, W); }); else if (g.last) g.big.draw(g.last); }
+    if (note !== this.note) { this.note = note; if (note) g.big.draw((p) => { if (q?.w && !away) p.text('ממשיכים בעוד', 160, 34, 32, W).text(String(q.w), 160, 100, 84, Y); else p.text(away ? 'המכשיר השני בהפסקה' : 'מחוברים!', 160, 48, away ? 31 : 36, away ? O : G).text(away ? 'הקרב ימשיך כשיחזרו אליו' : 'מחכים שיתחיל הקרב', 160, 106, 26, W); }); else if (g.last) g.big.draw(g.last); }
     g.state = idle ? 'wait' : q.s; b.on = !idle && !away && !q.w && !!q.on; if (!b.on) b.guns[1].trigger = false; const big = !!note || !!q.big; if (big && !g.big.visible) g.big.t = 0; g.show(...(big ? [g.big] : []));
     if (!idle) { if (g.round !== q.r || g.score !== q.sc || Math.abs(b.health - q.h) > .4 || b.ammo !== q.a) b.dirty = true; g.round = q.r; g.level = q.l; g.score = q.sc; b.health = q.h; b.ammo = q.a; b.guns[0].score = q.gs[0]; b.guns[1].score = q.gs[1]; this.take(b.guns[0], q.g); this.lights = q.L.map((a) => ({ p: V(a[0], a[1], a[2]), w: a[3] })); this.burning = q.b; } else { this.lights = []; this.burning = 0; }
     g.big.t = Math.min(1, g.big.t + dt * 4); g.big.scale.setScalar(.6 + .4 * (1 - (1 - g.big.t) ** 3)); b.update(dt);

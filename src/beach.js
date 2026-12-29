@@ -50,8 +50,12 @@ export class Beach {
   wave() {
     const g = this.g, n = g.round, wrecks = this.falls.filter((f) => f.wreck), folk = this.folk; this.falls = this.falls.filter((f) => !f.wreck); this.folk = []; this.clear(); this.falls = wrecks; this.folk = folk; if (g.cup) this.reset(); else if (n > 1) { this.ammo = Math.min(9, this.ammo + (this.duo ? 3 : 2)); this.health = Math.min(100, this.health + 15); }
     g.state = 'play'; this.queue = this.plan(n); this.next = 1.6; this.time = 0; this.on = true; g.show(g.big); g.net?.send('wave', n); g.sound.begin(); g.world.hour(n); this.draw();
-    const two = this.duo && !g.net?.on && n === 1, t = two ? ['עכבר: לחיצה = אש, ימני = פגז', 'מקלדת: חצים, רווח = אש, Enter = פגז'] : NEWS[n] || (n === 1 ? [g.vr ? 'להחזיק את ההדק = אש' : 'להחזיק את העכבר = אש', g.vr ? 'ההדק ביד השנייה = פגז' : 'רווח או לחצן ימני = פגז'] : ['', n % 5 ? 'הם חזרו, ויותר' : 'עוד אוניית מלחמה!']);
-    g.say((p) => { p.text(`גל ${n}`, 160, 38, 54, g.cup ? g.team()[1] : '#ffe14a'); if (two) { p.text(t[0], 160, 87, 20, this.guns[0].tag); p.text(t[1], 160, 121, 18, this.guns[1].tag); return; } p.text(t[0], 160, 87, 26, '#ff7a3a'); p.text(t[1], 160, 123, 24, '#ffffff'); }, n === 1 && ((p) => { p.text('גל 1', 160, 38, 54, '#ffe14a').text('להחזיק את העכבר = אש', 160, 87, 26, '#ff7a3a').text('רווח או לחצן ימני = פגז', 160, 123, 24, '#ffffff'); })); g.after(two ? 6 : n < 3 ? 4 : 3, () => { if (this.on) g.big.visible = false; });
+    this.banner(n); const two = this.duo && !g.net?.on && n === 1; g.after(two ? 6 : n < 3 ? 4 : 3, () => { if (this.on) g.big.visible = false; });
+  }
+  /** What the wave brings. The first one explains the buttons, on every device its own. */
+  banner(n) {
+    const g = this.g, two = this.duo && !g.net?.on && n === 1, t = two ? ['עכבר: לחיצה = אש, ימני = פגז', 'מקלדת: חצים, רווח = אש, Enter = פגז'] : NEWS[n] || (n === 1 ? (g.vr ? ['להחזיק את ההדק = אש', 'ההדק ביד השנייה = פגז'] : g.touch ? ['להחזיק אצבע = אש', 'אצבע שנייה = פגז'] : ['להחזיק את העכבר = אש', 'רווח או לחצן ימני = פגז']) : ['', n % 5 ? 'הם חזרו, ויותר' : 'עוד אוניית מלחמה!']);
+    g.say((p) => { p.text(`גל ${n}`, 160, 38, 54, g.cup ? g.team()[1] : '#ffe14a'); if (two) { p.text(t[0], 160, 87, 20, this.guns[0].tag); p.text(t[1], 160, 121, 18, this.guns[1].tag); return; } p.text(t[0], 160, 87, 26, '#ff7a3a'); p.text(t[1], 160, 123, 24, '#ffffff'); }, null);
   }
   done() {
     const g = this.g, bonus = 500 + Math.round(this.health) * 5; this.on = false; for (const w of this.guns) w.trigger = false; g.score += bonus; this.draw(); g.show(g.big); g.sound[this.health > 89 ? 'perfect' : 'good'](); g.say((p) => { p.text('הגל נהדף!', 160, 46, 50, '#8fe14f'); p.text(`בונוס ${bonus.toLocaleString('en-US')} נקודות`, 160, 108, 28, '#ffffff'); }); g.after(4, () => (g.cup ? g.turnOver() : (g.round++, g.newRound())));
