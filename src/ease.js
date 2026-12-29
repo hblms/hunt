@@ -8,7 +8,7 @@ export const light = () => { if (!handheld) return false; const c = navigator.co
 export function ease({ renderer, world, blast, resize }) {
   const saved = before(), guess = !handheld ? 0 : weak() ? 2 : (navigator.deviceMemory || 8) <= 4 ? 1 : 0;
   const me = { step: -1, stop: false }, seen = []; let n = 0, t = 0, rest = 2500, first = 0, from = 0;
-  me.set = (k, keep = true) => { k = Math.max(0, Math.min(STEPS.length - 1, k)); if (k === me.step) return; const s = STEPS[k]; me.step = k; renderer.setPixelRatio(Math.min(devicePixelRatio, s.dots)); world.place.shade?.(s.shade); world.place.bumps?.(!s.plain); world.mead?.fill(s.grass); blast.room = s.smoke; resize(); rest = 1500; n = t = 0; if (keep) try { localStorage.setItem(KEY, k); } catch { /* private browsing */ } };
+  me.set = (k, keep = true) => { k = Math.max(0, Math.min(STEPS.length - 1, k)); if (k === me.step) return; const s = STEPS[k]; me.step = k; renderer.setPixelRatio(Math.min(devicePixelRatio, s.dots)); world.place.shade?.(s.shade, me.live); world.place.bumps?.(!s.plain); world.mead?.fill(s.grass); blast.room = s.smoke; resize(); rest = 1500; n = t = 0; if (keep) try { localStorage.setItem(KEY, k); } catch { /* private browsing */ } };
   /** Told how long every frame took. on: a game is running, and the page is in front. */
   me.frame = (ms, on) => {
     if (me.stop || !on || ms > 250) { n = t = 0; rest = Math.max(rest, 700); return; } if (rest > 0) { rest -= ms; return; } n++; t += ms; if (t < WINDOW) return; const fps = n / t * 1000; n = t = 0; seen.push(fps); me.fps = fps;
@@ -16,5 +16,5 @@ export function ease({ renderer, world, blast, resize }) {
     if (first && me.step - from >= 2 && fps < first * 1.08) { me.stop = true; track('slow', { step: 'no gain', fps: Math.round(fps) }); me.set(from); return; }
     if (fps >= GOOD || me.step >= STEPS.length - 1) return; if (!first) { first = fps; from = me.step; } track('slow', { step: me.step + 1, fps: Math.round(fps) }); me.set(me.step + 1);
   };
-  me.begin = () => me.set(saved ?? guess, false); return me;
+  me.begin = () => { me.set(saved ?? guess, false); me.live = true; }; return me;
 }
