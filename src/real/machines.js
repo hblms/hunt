@@ -118,8 +118,8 @@ const STOCK = {
 export const KINDS = ['boat', 'jeep', 'tank', 'plane', 'heli', 'ship', 'crate', 'shell'];
 
 /** The twin gun on its post, seen from half a metre: the origin is the pivot, -z is forward. */
-export function makeTurret(M) {
-  if (stock.ok) return twin(M);
+export function makeTurret(M, second = false) {
+  if (stock.ok) return twin(M, second);
   const g = new THREE.Group(), X = [Math.PI / 2, 0, 0], gm = '#3d4245', gd = '#24282a', b = new Kit(1.6, (v, n, c) => c.multiplyScalar(.8 + .2 * n.y), true), q = new Kit(1.6, null, true);
   b.b(.13, .1, .46, '#4b5236', [0, -.035, -.16], [0, 0, 0], { b: .012 }).b(.34, .035, .2, gd, [0, -.075, -.12]).c(.055, .07, .14, gd, [0, -.15, -.1], [0, 0, 0], { n: 20 }).c(.034, .042, .9, gm, [0, -.095, -.72], X, { n: 20 }).c(.056, .056, .13, gd, [0, -.095, -1.18], X, { n: 20 }).c(.03, .03, .135, '#050505', [0, -.095, -1.182], X, { n: 14 }).c(.06, .06, .3, '#4b5236', [0, -.095, -.36], X, { n: 20 });
   for (const e of [-1, 1]) { const x = e * .085; b.b(.072, .1, .5, gm, [x, .02, -.16], [0, 0, 0], { b: .008 }).b(.066, .018, .3, gd, [x, .078, -.2], [0, 0, 0], { b: .005 }).b(.012, .02, .1, '#8d9498', [x + e * .043, .035, -.12], [0, 0, 0], { b: .004 }); b.b(.13, .15, .24, '#4b5236', [e * .215, -.005, -.2], [0, 0, 0], { b: .012 }).b(.134, .012, .244, '#3c4229', [e * .215, .07, -.2], [0, 0, 0], { b: .004 }); for (let i = 0; i < 7; i++) b.c(.0085, .0085, .08, '#b98f45', [e * (.19 - i * .011), .083 + Math.sin(i / 6 * Math.PI) * .012, -.2], X, { n: 7 }).c(.002, .0075, .024, '#a5673a', [e * (.19 - i * .011), .083 + Math.sin(i / 6 * Math.PI) * .012, -.252], [-Math.PI / 2, 0, 0], { n: 7 }); for (let i = 0; i < 4; i++) b.c(.006, .006, .008, '#8d9498', [x + e * .037, .05 - (i % 2) * .06, -.04 - (i >> 1) * .22], [0, 0, Math.PI / 2], { n: 6 });
@@ -132,8 +132,8 @@ export function makeTurret(M) {
   g.heat = (t, lock) => { M.barrel.emissive.copy(glow).multiplyScalar(cl(t - .4) ** 1.7 * 1.15); const w = Math.max(.001, t * .14); m.scale.set(w, .011, .004); m.position.x = -.07 + w / 2; bar.color.copy(lock ? red : c1).lerp(c2, lock ? 0 : t); }; return g;
 }
 /** Two heavy machine guns side by side on one pivot, and gloved hands on the grips. */
-function twin(M) {
-  const g = new THREE.Group(), GX = .112, arms = new THREE.Group(), hands = new THREE.Group(), body = M.skin('gun', 'in'), hot = M.skin('gun', 'hot'), cloth = M.skin('arm', 'in'), X = [Math.PI / 2, 0, 0], gd = '#24282a';
+function twin(M, second) {
+  const g = new THREE.Group(), GX = .112, arms = new THREE.Group(), hands = new THREE.Group(), body = M.skin('gun', 'in'), hot = M.skin('gun', second ? 'hot2' : 'hot'), cloth = M.skin('arm', 'in'), X = [Math.PI / 2, 0, 0], gd = '#24282a';
   for (const e of [-1, 1]) { const b = new THREE.Mesh(shape('gun'), body), q = new THREE.Mesh(shape('gun', 'barrel'), hot), a = new THREE.Mesh(shape('arm'), cloth); for (const m of [b, q]) { m.position.set(e * (GX - .024), .037, 0); m.scale.x = -e; } a.scale.x = -e; a.position.set(e * (GX + .028), .03, .152); g.add(b); arms.add(q); hands.add(a); }
   const k = new Kit(1.6, (v, n, c) => c.multiplyScalar(.8 + .2 * n.y), true); k.b(.3, .03, .16, gd, [0, -.155, -.12], [0, 0, 0], { b: .008 }).c(.05, .062, .13, gd, [0, -.2, -.1], [0, 0, 0], { n: 20 }).b(.05, .12, .05, gd, [0, -.09, -.12], [0, 0, 0], { b: .01 });
   k.b(.012, .15, .012, gd, [0, .12, -.3]).ring(.052, .0028, gd, [0, .245, -.3], [0, 0, 0], { n: 32 }).ring(.02, .0022, gd, [0, .245, -.3], [0, 0, 0], { n: 20 }); for (const [w, h, x, y] of [[.034, .002, .036, .245], [.034, .002, -.036, .245], [.002, .034, 0, .281], [.002, .034, 0, .209]]) k.b(w, h, .002, gd, [x, y, -.3], [0, 0, 0], { b: 0 }); g.add(new THREE.Mesh(k.build(), M.steel), arms, hands); g.arms = arms; g.hands = hands; g.gx = GX;
