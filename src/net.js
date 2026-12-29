@@ -75,6 +75,7 @@ export class Net {
     if (m[0] === 'do') { if (document.hidden || !ECHO[m[1]]?.includes(m[2]) || g.mode !== 'beach') return; const o = this.at[m[1]]; this.deep++; try { o[m[2]](...dec(m[3])); } finally { this.deep--; } return; }
     const w = b.guns[1 - b.me], foe = (id) => b.foes.find((f) => f.id === id);
     if (m[0] === 'fire') { b.launch(w, dec(m[1]), dec(m[2]), foe(m[3]) || null, true); if (this.host) { b.ammo = Math.max(0, b.ammo - 1); b.dirty = true; } return; }
+    if (m[0] === 'again') { if (this.host && g.state === 'over') g.start('beach'); return; }
     if (this.host) { if (!b.on) return; if (m[0] === 'hit') { const f = foe(m[1]); if (f) b.damage(f, 1, w); } else if (m[0] === 'burst') b.boom(dec(m[1]), foe(m[2]) || null, w); return; }
     if (m[0] === 'wave') { b.blast.clear(); g.world.hour(+m[1] || 1); b.banner(+m[1] || 1); } else if (m[0] === 'say') { const ops = m[1].filter((q) => ['text', 'rect'].includes(q[0])); g.say((p) => { for (const [n, ...a] of ops) p[n](...a); }); } else if (m[0] === 'hurt') { b.red = Math.max(b.red, +m[1] || 0); g.onHurt?.(Math.min(1, +m[1] || 0)); } else if (m[0] === 'pling') g.onHit?.();
   }
@@ -88,7 +89,7 @@ export class Net {
     const g = this.g, b = g.beach, sea = g.mode === 'beach' && !g.lobby; if (now - (this.sent || 0) < (sea ? 30 : 200) || this.st?.readyState !== 'open' || this.st.bufferedAmount > 60e3) return; this.sent = now;
     if (this.role === 'guest') return this.st.send(JSON.stringify({ n: r2(now), g: this.gun(b.guns[1]) }));
     const one = (f, dead) => { const m = f.m, p = m.position, q = m.rotation, k = f.k, a = [f.id, KINDS.indexOf(k), dead, r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r2(f.now || 0)]; if (k === 'boat') a.push(r3(m.ramp.rotation.x), ['in', 'open', 'out'].indexOf(f.step), r2(f.back || 0)); if (k === 'tank') a.push(...m.top.position.toArray().map(r2), r3(m.top.rotation.x), r3(m.top.rotation.y), r3(m.top.rotation.z)); if (k === 'ship') a.push(r3(m.guns[0].rotation.y), r3(m.guns[1].rotation.y), f.way || 1, r3(f.yaw || 0)); return a; };
-    this.st.send(JSON.stringify(sea ? { n: r2(now), z: paused ? 1 : 0, s: g.state, on: b.on ? 1 : 0, r: g.round, l: g.level, sc: g.score, gs: b.guns.map((w) => w.score), h: r2(b.health), a: b.ammo, big: g.big.visible ? 1 : 0, w: g.hold > 0 ? Math.ceil(g.hold) : 0, g: this.gun(b.guns[0]), F: [...b.foes.map((f) => one(f, 0)), ...b.falls.map((f) => one(f, 1))], L: (b.lights || []).slice(0, 6).map((q) => [r2(q.p.x), r2(q.p.y), r2(q.p.z), r2(q.w)]), b: b.falls.filter((f) => f.wreck || f.sea).length } : { n: r2(now), s: 'menu' }));
+    this.st.send(JSON.stringify(sea ? { n: r2(now), z: paused ? 1 : 0, s: g.state, on: b.on ? 1 : 0, r: g.round, l: g.level, sc: g.score, gs: b.guns.map((w) => w.score), h: r2(b.health), a: b.ammo, big: g.big.visible ? 1 : 0, m: g.bAgain.visible ? 1 : 0, w: g.hold > 0 ? Math.ceil(g.hold) : 0, g: this.gun(b.guns[0]), F: [...b.foes.map((f) => one(f, 0)), ...b.falls.map((f) => one(f, 1))], L: (b.lights || []).slice(0, 6).map((q) => [r2(q.p.x), r2(q.p.y), r2(q.p.z), r2(q.w)]), b: b.falls.filter((f) => f.wreck || f.sea).length } : { n: r2(now), s: 'menu' }));
   }
   state(q) {
     if (!this.on || !Number.isFinite(q.n)) return; const now = performance.now(), b = this.g.beach; this.heard = now;
@@ -99,7 +100,7 @@ export class Net {
   follow(dt) {
     const g = this.g, b = g.beach, q = this.snaps.at(-1); g.time += dt; const away = !q || !!q.z || performance.now() - this.heard > 1500, idle = !q || q.s === 'menu', note = away ? 'away' : idle ? 'menu' : q.w ? 'w' + q.w : '';
     if (note !== this.note) { this.note = note; if (note) g.big.draw((p) => { if (q?.w && !away) p.text('ממשיכים בעוד', 160, 34, 32, W).text(String(q.w), 160, 100, 84, Y); else p.text(away ? 'המכשיר השני בהפסקה' : 'מחוברים!', 160, 48, away ? 31 : 36, away ? O : G).text(away ? 'הקרב ימשיך כשיחזרו אליו' : 'מחכים שיתחיל הקרב', 160, 106, 26, W); }); else if (g.last) g.big.draw(g.last); }
-    g.state = idle ? 'wait' : q.s; b.on = !idle && !away && !q.w && !!q.on; if (!b.on) b.guns[1].trigger = false; const big = !!note || !!q.big; if (big && !g.big.visible) g.big.t = 0; g.show(...(big ? [g.big] : []));
+    g.state = idle ? 'wait' : q.s; b.on = !idle && !away && !q.w && !!q.on; if (!b.on) b.guns[1].trigger = false; const big = !!note || !!q.big; if (big && !g.big.visible) g.big.t = 0; const over = big && !note && q.s === 'over' && !!q.m; g.show(...(big ? [g.big] : []), ...(over ? [g.bAgain, g.bMenu] : [])); for (const x of [g.bAgain, g.bMenu]) if (over) { x.t = Math.min(1, x.t + dt * 4); x.scale.setScalar(.6 + .4 * (1 - (1 - x.t) ** 3)); }
     if (!idle) { if (g.round !== q.r || g.score !== q.sc || Math.abs(b.health - q.h) > .4 || b.ammo !== q.a) b.dirty = true; g.round = q.r; g.level = q.l; g.score = q.sc; b.health = q.h; b.ammo = q.a; b.guns[0].score = q.gs[0]; b.guns[1].score = q.gs[1]; this.take(b.guns[0], q.g); this.lights = q.L.map((a) => ({ p: V(a[0], a[1], a[2]), w: a[3] })); this.burning = q.b; } else { this.lights = []; this.burning = 0; }
     g.big.t = Math.min(1, g.big.t + dt * 4); g.big.scale.setScalar(.6 + .4 * (1 - (1 - g.big.t) ** 3)); b.update(dt);
   }

@@ -49,12 +49,14 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   say(fn, theirs) { this.last = fn; this.big.draw(fn); if (theirs !== null) this.net?.sign(theirs || fn); }
   /** This device asks for a number, and waits for another one that brings it. */
   invite() {
-    this.duo = this.turns = 0; this.show(this.big, this.bMenu); this.state = 'menu'; this.page = 'code'; const put = (a, b, c, col = Y) => this.say((p) => { p.text(a, 160, 24, 26, W); p.text(b, 160, 69, /^\d/.test(b) ? 66 : 34, col, /^\d/.test(b) ? { dir: 'ltr' } : {}); const L = c.split('|'); L.forEach((t, i) => p.text(t, 160, 122 + (i - (L.length - 1) / 2) * 24, 21, G)); }); put('קרב בשני מכשירים', 'רגע…', 'מבקשים מספר');
-    this.net.open((what, n) => {
+    this.duo = this.turns = 0; this.show(this.big, this.bMenu); this.state = 'menu'; this.page = 'code'; this.open = null; const put = (a, b, c, col = Y) => this.say((p) => { p.text(a, 160, 24, 26, W); p.text(b, 160, 69, /^\d/.test(b) ? 66 : 34, col, /^\d/.test(b) ? { dir: 'ltr' } : {}); const L = c.split('|'); L.forEach((t, i) => p.text(t, 160, 122 + (i - (L.length - 1) / 2) * 24, 21, G)); }); put('קרב בשני מכשירים', 'רגע…', 'מבקשים מספר');
+    this.net.open((what, n) => { this.open = what === 'room' ? n : what === 'back' ? this.code : null;
       if (what === 'room') { this.code = n; put('המספר שלכם', n, 'במכשיר השני בוחרים|"שני מכשירים" ואז "להצטרף"'); } else if (what === 'back') put('המספר שלכם', this.code, 'במכשיר השני בוחרים|"שני מכשירים" ואז "להצטרף"'); else if (what === 'in') put('המספר נכון', 'מתחברים…', 'עוד רגע מתחילים', G);
       else if (what === 'met') { put('המכשיר השני מחובר!', 'מתחילים', 'כל אחד בתותח שלו', G); this.sound.streak(); this.show(this.big); this.state = 'wait'; this.after(1.8, () => this.start('beach')); } else if (what === 'fail') put('לא התחברנו', n === 'version' ? 'לרענן את הדף' : 'לנסות שוב', n === 'version' ? 'בשני המכשירים' : n === 'path' ? 'שני המכשירים על אותה רשת Wi-Fi?' : 'יש חיבור לאינטרנט?', O);
     });
   }
+  /** Came through the picture that the other device shows: the number is already known. */
+  arrive(n) { this.dial(); for (const k of n) this.press(k); }
   /** The other way in: shoot the four digits that the first device shows. */
   dial() {
     this.duo = this.turns = 0; this.state = 'menu'; this.page = 'dial'; this.typed = ''; this.busy = false; this.pad('המספר שבמכשיר השני', 'יורים בספרות', G); this.show(this.wCode, ...this.keys, this.bBack);
@@ -97,6 +99,7 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   }
   /** Any two devices: one opens a battle and gets a number, the other brings it. */
   devices() { this.duo = this.turns = 0; if (this.net.on) return this.start('beach'); this.state = 'menu'; this.page = 'devices'; this.title.draw((p) => p.text('קרב בשני מכשירים', 150, 27, 36, Y)); this.show(this.title, this.wOpen, this.wJoin, this.bBack); }
+  devices0() { this.net.leave(); this.devices(); }
   /** Playing with a finger. */
   get touch() { return !this.vr && matchMedia('(pointer: coarse)').matches; }
   guide() {
@@ -196,6 +199,7 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   /** One shot. Returns what it met, so the controller can answer. */
   shoot(o, d) {
     if (this.state === 'lesson' && this.bSkip.hit(o, d, .1) > 0) { this.sound.smash(this.bSkip.position); this.taught(); return true; }
+    if (this.net?.guest) { if (this.bAgain.hit(o, d, .1) > 0) { this.net.send('again'); this.bAgain.t = .4; this.sound.clang(this.bAgain.position); return true; } if (this.bMenu.hit(o, d, .1) > 0) { this.sound.clang(this.bMenu.position); this.out(); return true; } return this.poke(o, d); }
     if (!this.live) {
       const flip = [[this.oLevel, () => { this.level = (this.level + 1) % 3; store.set('level', this.level); }], [this.oSound, () => { this.volume = (this.volume + 1) % SOUND.length; store.set('volume', this.volume); this.sound.volume(...SOUND[this.volume].slice(1)); }], [this.oPeople, () => { this.people = this.people ? 0 : 1; store.set('people', this.people); }]];
       const alone = () => { this.duo = this.turns = 0; if (this.net?.on) this.net.leave(); this.start('beach'); }, open = [[this.bBeach, alone], [this.bTwo, () => this.pair()], [this.wKeys, () => { this.turns = 0; this.duo = 1; this.start('beach'); }], [this.wNet, () => this.devices()], [this.wOpen, () => this.invite()], [this.wJoin, () => this.dial()], [this.wTurns, () => { this.duo = 0; this.turns = 1; if (this.net?.on) this.net.leave(); this.start('beach'); }], [this.bBack, () => (this.page0 === 'dial' ? (this.net.on || this.net.leave(), this.devices()) : this.page0 === 'devices' ? this.pair() : this.menu())], [this.oHelp, () => this.guide()], [this.bDucks, () => this.start('ducks')], [this.bPlates, () => this.start('plates')], [this.bMix, () => this.start('mix')], [this.bAgain, () => this.start(this.mode)], [this.bMenu, () => this.menu()], [this.bNext, () => this.newRound()]];
