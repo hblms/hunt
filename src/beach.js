@@ -3,7 +3,7 @@ import { Board, Pix, SHELL } from './pixel.js';
 import { machine } from './real/machines.js';
 import { H, SHORE, SEA, SLOTS } from './real/place.js';
 import { Blast, floor } from './real/blast.js';
-import { real } from './real/film.js';
+import { real, U as FU } from './real/film.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp, pick = (a) => a[Math.floor(Math.random() * a.length)], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const K = { boat: { hp: 24, r: 2.3, up: 1.1, pts: 300 }, jeep: { hp: 5, r: 1.2, up: .9, pts: 150 }, tank: { hp: 40, r: 1.7, up: 1.2, pts: 500 }, plane: { hp: 8, r: 2.2, up: 0, pts: 400 }, heli: { hp: 22, r: 2, up: .2, pts: 600 }, ship: { hp: 100, r: 4.4, up: 4, pts: 2500 }, shell: { hp: 1, r: .6, up: 0, pts: 50 }, crate: { hp: 1, r: 1.4, up: 1.4, pts: 100 } };
@@ -131,7 +131,7 @@ export class Beach {
   }
   /** What is left burns, falls, floats for a while and goes under. */
   ruin(f, dt) {
-    const m = f.m, p = m.position, B = this.blast, g = this.g; f.t += dt; const gone = () => { this.falls.splice(this.falls.indexOf(f), 1); g.scene.remove(m); }, burn = (at, s, end) => { if (f.t > end) return; if ((f.fire -= dt) < 0) { f.fire = .11; B.flame(at, s); } if ((f.soot -= dt) < 0) { f.soot = .38; B.soot(V(at.x, at.y + s, at.z), s); } };
+    const m = f.m, p = m.position, B = this.blast, g = this.g; f.t += dt; const gone = () => { this.falls.splice(this.falls.indexOf(f), 1); g.scene.remove(m); }, burn = (at, s, end) => { if (f.t > end) return; this.lights.push({ p: at, w: 11 * s * Math.min(1, (end - f.t) * .5) * (.8 + .2 * Math.sin(f.t * 23 + f.s) * Math.sin(f.t * 7.1)) }); if ((f.fire -= dt) < 0) { f.fire = .11; B.flame(at, s); } if ((f.soot -= dt) < 0) { f.soot = .38; B.soot(V(at.x, at.y + s, at.z), s); } };
     if (f.wreck) {
       const y = H(p.x, p.z); if (f.k === 'jeep' && !f.down) { f.v.y -= 9.8 * dt; p.addScaledVector(f.v, dt); m.rotation.x += f.spin.x * dt; m.rotation.z += f.spin.z * dt; if (p.y < y + .05 && f.v.y < 0) { f.down = true; p.y = y; f.lean = f.side * rnd(.1, .3); g.sound.clang(p); for (let i = 0; i < 4; i++) B.dust(V(p.x, y + .3, p.z), 1); } } else if (f.k === 'jeep') { m.rotation.x = THREE.MathUtils.damp(m.rotation.x, .06, 9, dt); m.rotation.z = THREE.MathUtils.damp(m.rotation.z, f.lean, 9, dt); }
       if (f.lid) { const q = m.top; f.lid.v.y -= 9.8 * dt; q.position.addScaledVector(f.lid.v, dt); q.rotation.x += f.lid.w.x * dt; q.rotation.y += f.lid.w.y * dt; q.rotation.z += f.lid.w.z * dt; if (q.position.y < .55 && f.lid.v.y < 0) { q.position.y = .5; f.lid = null; g.sound.clang(p); B.dust(V(p.x + q.position.x, y + .3, p.z), 1.2); } }
@@ -149,7 +149,7 @@ export class Beach {
       if (this.on && !this.queue.length && !alive && this.time > 3 && !this.foes.some((f) => f.k === 'crate')) this.done();
     }
     { const W = this.place.U.uWk.value, S = this.place.U.uWs.value; let n = 0; for (const f of this.foes) { if (n > 4) break; if (f.k === 'boat') { const d = f.step === 'out' ? -1 : 1, v = f.step === 'in' ? 1 : f.step === 'out' ? Math.min(1, (f.back || 0) / 5) : 0; f.wk = THREE.MathUtils.damp(f.wk || 0, v, 1.5, dt); if (f.wk < .02) continue; W[n].set(f.p.x, f.p.z + d * 4.3, 0, d); S[n++].set(f.wk, 1); } else if (f.k === 'ship') { const a = f.m.rotation.y, sx = Math.sin(a), sz = Math.cos(a), d = Math.sign(sx * f.way) || 1; W[n].set(f.p.x + sx * d * 27, f.p.z + sz * d * 27, sx * d, sz * d); S[n++].set(Math.min(1.5, Math.abs(Math.sin(f.yaw)) * 1.5), 3.4); } } for (; n < 5; n++) S[n].x = 0; }
-    for (const f of [...this.falls]) this.ruin(f, dt); B.settle(); if (B.g.visible) g.sound.burn(this.falls.filter((f) => f.wreck || f.sea).length);
+    this.lights = []; for (const f of [...this.falls]) this.ruin(f, dt); { /* what burns and what explodes lights the sand around it */ const fl = this.place.flashes ||= []; for (const q of [...fl]) { q.w *= Math.exp(-dt * 8); if (q.w < 1) fl.splice(fl.indexOf(q), 1); } const L = [...fl, ...this.lights].sort((a, b) => b.w / (40 + b.p.lengthSq()) - a.w / (40 + a.p.lengthSq())), F = FU.uFire.value; for (let i = 0; i < 4; i++) { const q = L[i]; if (q) F[i].set(q.p.x, q.p.y + .7, q.p.z, q.w); else F[i].w = 0; } } B.settle(); if (B.g.visible) g.sound.burn(this.falls.filter((f) => f.wreck || f.sea).length);
     const see = this.meet(this.o, this.d); this.far = Math.min(see.t, 120); this.aimed = see.f; this.point.copy(this.o).addScaledVector(this.d, Math.max(6, this.far));
     this.big -= dt; this.kick = Math.max(0, this.kick - dt * 9); const firing = this.trigger && this.on && !this.hot; if (!firing) { this.heat = Math.max(0, this.heat - dt * .36); this.cool = Math.max(0, this.cool - dt); if (this.hot && this.heat < .3) { this.hot = false; g.sound.close(); } }
     else { this.cool -= dt; while (this.cool <= 0 && !this.hot && this.on) { this.cool += .11; this.heat += .024; this.bullet(); if (this.heat >= 1) { this.hot = true; this.heat = 1; g.sound.steam(); } } } if (this.heat > .55 && Math.random() < dt * 26 * this.heat) B.puff(this.muzzle(pick([-1, 1]), rnd(.6, 1.35)), { c: [.75, .75, .76], s: .03, to: .3, life: 1, v: V(0, .5, 0), a: .16, drag: .4 });

@@ -37,7 +37,7 @@ export class Blast {
     this.chunk(p, Math.round(9 * k), 10 * Math.sqrt(k), .2 * k);
     if (F) { const n = Math.round(9 * Math.min(1.6, k)); for (let i = 0; i < n; i++) { const d = V().randomDirection(); d.y = Math.abs(d.y) * .9 + .25; this.puff(V().copy(p).addScaledVector(d, .6 * k), { k: 4, add: 1, c: i % 3 ? HOT : RED, s: rnd(.16, .34) * k, to: .04, life: rnd(.7, 1.5), v: d.multiplyScalar(rnd(7, 16) * Math.sqrt(k)), g: 9.8, a: 1, drag: .35, in: 0 }); }
       if (on === 'sand') { const y = floor(p.x, p.z) + .45; for (let i = 0; i < 10; i++) { const a = i * .628 + rnd(-.2, .2), c = Math.cos(a), s = Math.sin(a); this.puff(V(p.x + c * 1.2 * k, y, p.z + s * 1.2 * k), { c: SAND, s: 1.3 * k, to: rnd(3.2, 4.6) * k, life: rnd(1.1, 1.9), v: V(c * rnd(9, 14) * k, rnd(.2, .9), s * rnd(9, 14) * k), a: .3, drag: 2.6, g: -.15, in: .05 }); } }
-      if (this.place.stock) this.place.fl = Math.max(this.place.fl || 0, Math.min(1, .5 * k) * Math.min(1, 1600 / (p.lengthSq() + 200))); }
+      if (this.place.stock) (this.place.flashes ||= []).push({ p: p.clone(), w: 140 * k }); this.place.fl = Math.max(this.place.fl || 0, Math.min(1, .5 * k) * Math.min(1, 1600 / (p.lengthSq() + 200))); }
   }
   hitSand(p, d) { const s = .5 + d * .012; this.puff(p, { c: SAND, s: s * .5, to: s * 2, life: .55, v: V(rnd(-.4, .4), rnd(2.4, 3.8), rnd(-.4, .4)), g: 7, a: .85, in: .02 }); if (Math.random() < .4) this.puff(p, { c: SAND, s: s * .4, to: s * 2.6, life: 1.1, v: V(rnd(-.6, .6), .7, .3), a: .35 }); }
   hitSea(p, d) { const s = .9 + d * .014; this.puff(V(p.x, SEA + s * .55, p.z), { k: 6, c: WHITE, s: s * .8, to: s * 1.6, life: .5, r: rnd(-.1, .1), w: 0, v: V(0, 1.6, 0), g: 5, a: .95, in: .03 }); }
