@@ -9,7 +9,7 @@ export class Sound {
   volume(v, m = 1) { this.vol = v; this.tuneOn = m; if (this.main) this.main.gain.value = v; }
   start() {
     if (this.ctx) { this.ctx.resume(); if (this.wantSurf) this.surf(true); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A(); this.out = c.createDynamicsCompressor(); this.out.connect(c.destination); this.main = c.createGain(); this.main.gain.value = this.vol; this.ears = c.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.frequency.value = 20000; this.ears.Q.value = .5; this.main.connect(this.ears); this.ears.connect(this.out);
-    this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.records();
+    this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.records(); ['echo', 'room'].forEach((w, i) => setTimeout(() => { if (!this[w]) this.send(c.createGain(), 0, w); }, 350 + i * 250)); /* the echoes are made while the menu is on the screen */
   }
   records() { this.rec = {}; if (!stock.ok) return; const take = (n) => this.ctx.decodeAudioData(stock.sounds[n].slice(0)).then((a) => { if (LOOPS.includes(n)) seam(a); this.rec[n] = a; if (n === 'surf' && this.sea) { this.surf(false); this.surf(true); } }).catch(() => {}); for (const n of Object.keys(stock.sounds)) take(n); stock.heard = take; }
   /** Plays a recording once. False when it is not there. */
