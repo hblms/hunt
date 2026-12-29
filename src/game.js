@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Board, DUCK, PLATE, CLOCK, SHELL, CROSS } from './pixel.js'; import { art } from './signs.js';
 import { makeDuck, makePlate, makeBeaver, makeButterfly, makeBull } from './models.js';
 import { TRAPS } from './world.js';
-import { Beach } from './beach.js';
+import { Beach } from './beach.js'; import { track } from './stats.js';
 
 const PER = 8, rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 export const LEVELS = [{ name: 'קל', speed: .72, spread: .05, need: -1, life: 1.3 }, { name: 'רגיל', speed: 1, spread: .026, need: 0, life: 1 }, { name: 'קשה', speed: 1.2, spread: .014, need: 0, life: .85 }];
@@ -28,14 +28,14 @@ export class Game {
     const side = (e, dx, y) => [[e * .93 + Math.cos(.42) * dx, y, -1.23 + e * Math.sin(.42) * dx], -e * .42, -.3], toy = (dx, name, pic) => sign(62, 58, .00246, side(1, dx, 1.18)).draw((p) => { p.icon(pic, 14.5, 8, O, 3); p.text(name, 31, 46, 14, W); }); this.bDucks = toy(.189, 'ברווזים', DUCK); this.bPlates = toy(0, 'צלחות', PLATE); this.bMix = toy(-.189, 'דקה אחת', CLOCK); this.toys = sign(216, 30, .00246, side(1, 0, 1.322)).draw((p) => p.text('משחקי בונוס קטנים', 108, 15, 17, G)); this.bBack = sign(120, 42, .0037, side(1, 0, 1.12)).draw((p) => p.text('חזרה', 60, 21, 25, Y));
     this.big = add(new Board(320, 150, .0155, { posts: 0 }), [0, 3.1, -6.4]);
     this.bAgain = add(new Board(150, 50, .0155), [1.4, 1.42, -6.1]).draw((p) => p.text('עוד פעם', 75, 25, 28, G)); this.bMenu = add(new Board(150, 50, .0155), [-1.4, 1.42, -6.1]).draw((p) => p.text('תפריט', 75, 25, 28, Y));
-    this.bSkip = add(new Board(120, 44, .0125), [3.5, 1.15, -5.4], -.5).draw((p) => p.text('דילוג', 60, 22, 26, Y)); const opt = (i) => sign(146, 40, .003, side(-1, 0, 1.322 - i * .157)); this.oLevel = opt(0); this.oSound = opt(1); this.oPeople = opt(2); this.oHelp = sign(177, 36, .003, side(1, 0, 1.025)).draw((p) => p.text('איך משחקים', 88, 18, 20, Y)); this.people = store.get('people'); this.bNext = add(new Board(190, 50, .0155), [0, 1.42, -6.1]).draw((p) => p.text('מתחילים!', 95, 25, 30, G)); this.options(); this.boards = [this.panel, this.title, this.bBeach, this.bTwo, this.wKeys, this.wNet, this.wTurns, this.wOpen, this.wJoin, this.wCode, ...this.keys, this.bBack, this.toys, this.bDucks, this.bPlates, this.bMix, this.big, this.bAgain, this.bMenu, this.oLevel, this.oSound, this.oPeople, this.oHelp, this.bNext, this.bSkip];
+    this.bOn = add(new Board(150, 50, .0155), [1.4, 1.42, -6.1]).draw((p) => p.text('להמשיך', 75, 25, 28, G)); this.bSkip = add(new Board(120, 44, .0125), [3.5, 1.15, -5.4], -.5).draw((p) => p.text('דילוג', 60, 22, 26, Y)); const opt = (i) => sign(146, 40, .003, side(-1, 0, 1.322 - i * .157)); this.oLevel = opt(0); this.oSound = opt(1); this.oPeople = opt(2); this.oHelp = sign(177, 36, .003, side(1, 0, 1.025)).draw((p) => p.text('איך משחקים', 88, 18, 20, Y)); this.people = store.get('people'); this.bNext = add(new Board(190, 50, .0155), [0, 1.42, -6.1]).draw((p) => p.text('מתחילים!', 95, 25, 30, G)); this.options(); this.boards = [this.panel, this.title, this.bBeach, this.bTwo, this.wKeys, this.wNet, this.wTurns, this.wOpen, this.wJoin, this.wCode, ...this.keys, this.bBack, this.toys, this.bDucks, this.bPlates, this.bMix, this.big, this.bAgain, this.bOn, this.bMenu, this.oLevel, this.oSound, this.oPeople, this.oHelp, this.bNext, this.bSkip];
     this.beaver = makeBeaver(); this.beaver.position.set(3.7, -2, -8.4); this.beaver.rotation.y = -.4; scene.add(this.beaver); this.beaverT = -1; this.no = new Board(118, 32, .019, { posts: .5 }).draw((p) => p.text('לא לירות!', 59, 16, 25, '#ff5a43')); this.no.position.set(0, 2.2, 0); this.beaver.add(this.no);
     this.flies = [0, 1, 2, 3].map((i) => { const m = makeButterfly(i); scene.add(m); return { m, s: rnd(0, 50), r: 1.5 + i * .45, a: [-1.05, -.75, .75, 1.05][i] }; });
     const sm = new THREE.MeshBasicMaterial({ color: '#0c2a12', transparent: true, opacity: .34, depthWrite: false, fog: false }), sg = new THREE.PlaneGeometry(1, 1); sg.rotateX(-Math.PI / 2); this.shades = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(sg, sm); m.visible = false; m.position.y = .03; scene.add(m); return m; }); this.falling = [];
     this.beach = new Beach(this); this.menu();
   }
   /** Moves the player to another place. */
-  go(n) { const sea = n === 'beach'; this.world.theme(n); for (const f of this.flies) f.m.visible = !sea; this.fx.floor = sea ? -2.55 : .06; this.fx.real = sea ? this.beach.blast : null; this.sound.real = sea; this.beaver.visible = !sea; for (const b of [this.big, this.bAgain, this.bMenu, this.bNext]) b.real(sea); this.beach.visible(sea); }
+  go(n) { const sea = n === 'beach'; this.world.theme(n); for (const f of this.flies) f.m.visible = !sea; this.fx.floor = sea ? -2.55 : .06; this.fx.real = sea ? this.beach.blast : null; this.sound.real = sea; this.beaver.visible = !sea; for (const b of [this.big, this.bAgain, this.bOn, this.bMenu, this.bNext]) b.real(sea); this.beach.visible(sea); }
   team() { return TEAM[this.cup.who]; }
   options() {
     const o = (b, a, v) => b.draw((p) => { p.text(a, 138, 20, 21, W, { align: 'right' }); p.text(v, 9, 20, v.length > 7 ? 17 : 21, Y, { align: 'left' }); }); o(this.oLevel, 'רמה', LEVELS[this.level].name); o(this.oSound, 'קול', SOUND[this.volume][0]); o(this.oPeople, 'אנשים', this.people ? 'עם' : 'בלי');
@@ -52,7 +52,7 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
     this.duo = this.turns = 0; this.show(this.big, this.bMenu); this.state = 'menu'; this.page = 'code'; this.open = null; const put = (a, b, c, col = Y) => this.say((p) => { p.text(a, 160, 24, 26, W); p.text(b, 160, 69, /^\d/.test(b) ? 66 : 34, col, /^\d/.test(b) ? { dir: 'ltr' } : {}); const L = c.split('|'); L.forEach((t, i) => p.text(t, 160, 122 + (i - (L.length - 1) / 2) * 24, 21, G)); }); put('קרב בשני מכשירים', 'רגע…', 'מבקשים מספר');
     this.net.open((what, n) => { this.open = what === 'room' ? n : what === 'back' ? this.code : null;
       if (what === 'room') { this.code = n; put('המספר שלכם', n, 'במכשיר השני בוחרים|"שני מכשירים" ואז "להצטרף"'); } else if (what === 'back') put('המספר שלכם', this.code, 'במכשיר השני בוחרים|"שני מכשירים" ואז "להצטרף"'); else if (what === 'in') put('המספר נכון', 'מתחברים…', 'עוד רגע מתחילים', G);
-      else if (what === 'met') { put('המכשיר השני מחובר!', 'מתחילים', 'כל אחד בתותח שלו', G); this.sound.streak(); this.show(this.big); this.state = 'wait'; this.after(1.8, () => this.start('beach')); } else if (what === 'fail') put('לא התחברנו', n === 'version' ? 'לרענן את הדף' : 'לנסות שוב', n === 'version' ? 'בשני המכשירים' : n === 'path' ? 'שני המכשירים על אותה רשת Wi-Fi?' : 'יש חיבור לאינטרנט?', O);
+      else if (what === 'met') { put('המכשיר השני מחובר!', 'מתחילים', 'כל אחד בתותח שלו', G); this.sound.streak(); this.show(this.big); this.state = 'wait'; this.after(1.8, () => this.start('beach')); } else if (what === 'fail') track('battle_failed', { why: n || 'server' }); if (what === 'fail') put('לא התחברנו', n === 'version' ? 'לרענן את הדף' : 'לנסות שוב', n === 'version' ? 'בשני המכשירים' : n === 'path' ? 'שני המכשירים על אותה רשת Wi-Fi?' : 'יש חיבור לאינטרנט?', O);
     });
   }
   /** Came through the picture that the other device shows: the number is already known. */
@@ -65,17 +65,28 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   press(k) {
     if (this.page !== 'dial' || this.busy) return; if (this.typed.length > 3) this.typed = ''; this.typed = k === '<' ? this.typed.slice(0, -1) : this.typed + k; this.sound.empty(); if (this.typed.length < 4) return this.pad('המספר שבמכשיר השני', 'יורים בספרות', G);
     this.busy = true; this.pad('המספר שבמכשיר השני', 'מתחברים…', Y); this.net.join(this.typed, (what, why) => {
-      if (what === 'met') return this.joined(); if (what !== 'fail') return; this.busy = false; this.pad('לא התחברנו', { none: 'אין קרב עם המספר הזה|לבדוק ולירות שוב', taken: 'מכשיר אחר כבר הצטרף|צריך מספר חדש', version: 'לרענן את הדף|בשני המכשירים', path: 'המספר נכון. האם שניהם|על אותה רשת Wi-Fi?' }[why] || 'אין קשר עם השרת|יש חיבור לאינטרנט?', O);
+      if (what === 'met') return this.joined(); if (what !== 'fail') return; this.busy = false; track('battle_failed', { why: why || 'server' }); this.pad('לא התחברנו', { none: 'אין קרב עם המספר הזה|לבדוק ולירות שוב', taken: 'מכשיר אחר כבר הצטרף|צריך מספר חדש', version: 'לרענן את הדף|בשני המכשירים', path: 'המספר נכון. האם שניהם|על אותה רשת Wi-Fi?' }[why] || 'אין קשר עם השרת|יש חיבור לאינטרנט?', O);
     });
   }
-  joined() { this.clear(); this.mode = 'beach'; this.lobby = false; this.page = ''; this.cup = null; this.go('beach'); this.beach.me = 1; this.beach.reset(); this.last = null; this.net.note = null; }
+  joined() { track('battle_joined'); this.clear(); this.mode = 'beach'; this.lobby = false; this.page = ''; this.cup = null; this.go('beach'); this.beach.me = 1; this.beach.reset(); this.last = null; this.net.note = null; }
   /** Leaving a battle that another device runs. */
   out(why) { this.net.leave(); this.beach.me = 0; this.level = has('level') ? store.get('level') : 1; this.last = null; this.menu(); if (why) { this.page = 'help'; this.say((p) => { p.text(why, 160, 55, 32, O); p.text('כדי לחזור צריך מספר חדש', 160, 105, 23, W); }); this.show(this.big, this.bMenu); } }
   /** The other device left. The battle goes on with one gun. */
   alone() { this.options(); if (this.mode !== 'beach' || this.lobby) return; this.beach.pair(false); this.beach.guns[1].rest(); if (this.state !== 'play') return; const was = this.big.visible; this.say((p) => { p.text('המכשיר השני התנתק', 160, 52, 33, O); p.text('ממשיכים בתותח אחד', 160, 108, 27, W); }); this.show(this.big); if (!was) this.after(3, () => { if (this.state === 'play') this.big.visible = false; }); }
   get live() { return this.state === 'play' || this.state === 'lesson'; }
   /** Back from a pause: three seconds to lift the gun again. */
-  comeBack() { if (!this.live) return; if (!(this.hold > 0)) this.was = this.big.visible; this.hold = 3; this.count = 0; }
+  /** Stops the game in the middle: go on, or leave. A guest cannot stop the other device's battle, so there it is only the question. */
+  pause() {
+    if (this.halt || this.state === 'menu' || this.state === 'over') return false; const guest = this.net?.guest; if (this.hold > 0) { this.hold = 0; this.big.visible = this.was; if (this.was && this.last) this.big.draw(this.last); }
+    this.halt = { boards: this.boards.filter((b) => b.visible) }; this.beach.trigger = false; for (const w of this.beach.guns) w.trigger = false; this.sound.engines([]); this.sound.empty(); track('pause', { mode: this.mode }); this.way('יציאה'); if (guest) return true;
+    this.big.draw((p) => { p.text('עצירה', 160, 52, 58, Y); p.text('המשחק מחכה לך', 160, 112, 27, W); }); this.show(...this.halt.boards.filter((b) => b === this.panel), this.big, this.bOn, this.bMenu); return true;
+  }
+  /** Back to exactly where it stopped, after counting to three. */
+  resume() { const h = this.halt; if (!h) return; this.halt = null; this.way('תפריט'); this.sound.streak(); if (this.net?.guest) return; if (this.last) this.big.draw(this.last); this.show(...h.boards); this.comeBack(); }
+  leave() { this.halt = null; this.way('תפריט'); track('game_quit', this.sum()); if (this.net?.guest) this.out(); else this.menu(); }
+  /** While it is stopped, a shot can only answer the question. */
+  answer(o, d) { for (const [b, f] of [[this.bOn, () => this.resume()], [this.bMenu, () => this.leave()]]) if (b.hit(o, d, .12) > 0) { f(); return true; } return false; }
+  comeBack() { if (!this.live || this.halt) return; if (!(this.hold > 0)) this.was = this.big.visible; this.hold = 3; this.count = 0; }
   waiting(dt) {
     this.hold -= dt; const n = Math.ceil(this.hold); if (n !== this.count && n > 0) { this.count = n; this.big.visible = true; this.big.t = 1; this.big.scale.setScalar(1); this.big.draw((p) => { p.text('ממשיכים בעוד', 160, 34, 32, W); p.text(String(n), 160, 100, 84, Y); }); this.sound.empty(); }
     if (this.hold <= 0) { this.big.visible = this.was; if (this.was) this.big.draw(this.last); }
@@ -86,7 +97,8 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   }
   after(s, f) { this.jobs.push({ t: s, f }); }
   show(...b) { for (const x of this.boards) { const on = b.includes(x); if (on && !x.visible) x.t = 0; x.visible = on; } }
-  clear() { this.hold = 0; this.beach.clear(); for (const t of [...this.targets, ...this.falling]) this.scene.remove(t.m); this.targets = []; this.falling = []; this.jobs = []; this.beaverT = -1; this.beaver.position.set(3.7, -2, -8.4); this.no.visible = false; }
+  way(t) { this.bMenu.draw((p) => p.text(t, 75, 25, 28, Y)); }
+  clear() { if (this.halt !== undefined) this.way('תפריט'); this.hold = 0; this.halt = null; this.beach.clear(); for (const t of [...this.targets, ...this.falling]) this.scene.remove(t.m); this.targets = []; this.falling = []; this.jobs = []; this.beaverT = -1; this.beaver.position.set(3.7, -2, -8.4); this.no.visible = false; }
   menu() {
     if (this.net && !this.net.on) this.net.leave(); this.joint = false; this.duo = this.turns = 0; this.then = null; this.clear(); this.cup = null; this.state = 'menu'; this.lobby = true; this.page = ''; this.mode = 'beach'; this.go('beach'); this.beach.pair(false); this.beach.desk(false); this.shells = 2;
     this.title.draw((p) => p.text('הגנת החוף', 150, 27, 48, Y)); this.options(); this.show(this.title, this.bBeach, this.bTwo, this.toys, this.bDucks, this.bPlates, this.bMix, this.oLevel, this.oSound, this.oPeople, this.oHelp);
@@ -103,7 +115,8 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   /** Playing with a finger. */
   get touch() { return !this.vr && matchMedia('(pointer: coarse)').matches; }
   guide() {
-    this.state = 'menu'; this.page = 'help'; const L = this.vr ? [['אש', 'להחזיק את ההדק'], ['פגז', 'ההדק ביד השנייה'], ['זווית התותח', 'הסטיק למעלה או למטה'], ['לפנות קדימה', 'לחיצה על הסטיק'], ['תפריט', 'כפתור B או Y']] : this.touch ? [['אש', 'להחזיק אצבע על המסך'], ['פגז', 'לגעת באצבע שנייה'], ['תפריט', 'הכפתור בפינה למעלה']] : [['אש', 'להחזיק את העכבר'], ['פגז', 'רווח או לחצן ימני'], ['מקלדת', 'חצים, רווח = אש'], ['הפגז שלו', 'מקש Enter'], ['תפריט', 'מקש Esc']];
+    track('help');
+    this.state = 'menu'; this.page = 'help'; const L = this.vr ? [['אש', 'להחזיק את ההדק'], ['פגז', 'ההדק ביד השנייה'], ['זווית התותח', 'הסטיק למעלה או למטה'], ['לפנות קדימה', 'לחיצה על הסטיק'], ['עצירה', 'כפתור B או Y']] : this.touch ? [['אש', 'להחזיק אצבע על המסך'], ['פגז', 'לגעת באצבע שנייה'], ['עצירה', 'הכפתור בפינה למעלה']] : [['אש', 'להחזיק את העכבר'], ['פגז', 'רווח או לחצן ימני'], ['מקלדת', 'חצים, רווח = אש'], ['הפגז שלו', 'מקש Enter'], ['עצירה', 'מקש Esc']];
     this.say((p) => L.forEach(([a, b], i) => { const y = 75 + (i - (L.length - 1) / 2) * 27; p.text(a, 312, y, 21, Y, { align: 'right' }); p.text(b, 196, y, 19, W, { align: 'right' }); })); this.show(this.big, this.bMenu);
   }
   // ---- the first lesson
@@ -117,7 +130,10 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   taught() { store.set('lesson', 1); const m = this.then; this.then = null; if (m) this.start(m); else this.menu(); }
   teach(dt) { this.since += dt; const s = this.now; if (s === 'load' && this.shells > 0 && this.since > .4) this.step(); if (s === 'hold') { this.grip = this.held ? (this.grip || 0) + dt : 0; if (this.grip > .5 || this.since > 25) this.step(); } if (s === 'plate' && !this.targets.length && this.since > .8) { this.since = 0; this.plate(Math.random() < .5 ? 0 : 1, 'plate', .8); } }
   bull(x, y, z) { const m = makeBull(), t = { type: 'still', kind: 'still', m, p: new THREE.Vector3(x, y, z), r: .5, age: 0, up: y }; m.position.copy(t.p); m.lookAt(0, y, 0); this.scene.add(m); this.targets.push(t); return t; }
-  start(mode) { if (mode !== 'beach' && this.vr && !store.get('lesson')) { this.then = mode; return this.lesson(); } this.clear(); this.mode = mode; this.joint = mode === 'beach' && !!this.net?.on; this.lobby = false; this.go(this.place0); this.score = 0; this.round = 1; this.shells = 2; this.streak = 0; this.beach.reset(); this.cup = this.turns && mode === 'beach' && !this.two ? { n: 2, legs: [2, 4], leg: 0, who: 0, scores: [0, 0] } : null; if (this.cup) this.turn(); else this.newRound(); }
+  start(mode) { if (mode !== 'beach' && this.vr && !store.get('lesson')) { this.then = mode; return this.lesson(); } this.clear(); this.mode = mode; this.joint = mode === 'beach' && !!this.net?.on; this.lobby = false; this.go(this.place0); this.score = 0; this.round = 1; this.shells = 2; this.streak = 0; this.beach.reset(); this.cup = this.turns && mode === 'beach' && !this.two ? { n: 2, legs: [2, 4], leg: 0, who: 0, scores: [0, 0] } : null; this.t0 = Date.now(); track('game_start', this.facts()); if (this.cup) this.turn(); else this.newRound(); }
+  /** What the reports are told about a game. */
+  facts() { return { mode: this.mode, players: this.joint ? 'two devices' : this.cup ? 'turns' : this.two ? 'same computer' : 'one', level: ['easy', 'normal', 'hard'][this.level] }; }
+  sum() { return { ...this.facts(), round: this.round, score: this.score, seconds: Math.round((Date.now() - (this.t0 || Date.now())) / 1000) }; }
   // ---- a contest: everyone plays the same rounds, one after the other
   turn() {
     const c = this.cup, [name, col] = TEAM[c.who], first = !c.leg && !c.who; this.clear(); this.state = 'pass'; this.round = c.legs[c.leg]; this.score = c.scores[c.who]; this.shells = 2; this.streak = 0; this.results = []; this.show(this.big, this.bNext); this.world.hour(this.mode === 'mix' ? 9 : this.round);
@@ -125,6 +141,7 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   }
   turnOver() { const c = this.cup; c.scores[c.who] = this.score; if (++c.who === c.n) { c.who = 0; c.leg++; } if (c.leg < c.legs.length) this.turn(); else this.ranking(); }
   ranking() {
+    track('game_end', this.sum());
     const c = this.cup, L = c.scores.map((s, i) => [s, ...TEAM[i]]).sort((a, b) => b[0] - a[0]), tie = L[0][0] === L[1][0]; this.clear(); this.state = 'over'; this.shells = 2; this.show(this.big); this.sound.perfect();
     this.say((p) => { p.text(tie ? 'תיקו!' : `${L[0][1]} ניצח!`, 160, 26, 40, tie ? Y : L[0][2]); const h = 96 / c.n; L.forEach(([s, n, col], k) => { const y = 52 + (k + .5) * h; p.text(String(k + 1), 290, y, 24, W); p.text(n, 262, y, 25, col, { align: 'right' }); p.text(num(s), 30, y, 25, W, { align: 'left', dir: 'ltr' }); }); });
     for (const [t, x] of [[.2, 0], [.8, -2.4], [1.3, 2.4]]) this.after(t, () => this.fx.burst(new THREE.Vector3(x, 4.5, -6.2), [L[0][2], '#ffffff', Y, L[0][2]], 80, 5, { life: 1.9, size: .15 })); this.after(.5, () => { this.beaverT = 0; this.sound.cheer(this.beaver.position); }); this.after(1.6, () => this.show(this.big, this.bAgain, this.bMenu));
@@ -149,11 +166,12 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
     if (!this.cup) return this.finale('הזמן נגמר!'); this.state = 'wait'; this.sound.good(); this.say((p) => { p.text('הזמן נגמר!', 160, 34, 40, TEAM[this.cup.who][1]); p.text(num(this.score), 160, 82, 50, W, { dir: 'ltr' }); p.text(`${this.hits} פגיעות`, 160, 126, 25, G); }); this.after(3, () => this.turnOver());
   }
   finale(title) {
-    const old = store.get(this.key()), rec = this.score > old; if (rec) store.set(this.key(), this.score); this.show(this.big); this.state = 'over'; this.sound[rec ? 'perfect' : 'over'](); this.shells = 2;
+    const old = store.get(this.key()), rec = this.score > old; track('game_end', { ...this.sum(), record: rec ? 'yes' : 'no' }); if (rec) store.set(this.key(), this.score); this.show(this.big); this.state = 'over'; this.sound[rec ? 'perfect' : 'over'](); this.shells = 2;
     if (this.two) { const [a, b] = this.beach.guns, put = (n, m, z) => (p) => { p.text(title, 160, 19, 24, O); p.text(num(this.score), 160, 55, 46, W, { dir: 'ltr' }); p.text(`${n} ${num(a.score)}`, 239, 96, z, a.tag); p.text(`${m} ${num(b.score)}`, 81, 96, z, b.tag); p.text(rec ? 'שיא חדש!' : `השיא שלכם: ${num(old)}`, 160, 129, 22, rec ? Y : G); }; if (this.joint) this.say(put('התותח שלי', 'התותח השני', 17), put('התותח השני', 'התותח שלי', 17)); else this.say(put('עכבר', 'מקלדת', 22)); } else this.say((p) => { p.text(title, 160, 24, 28, O); p.text(num(this.score), 160, 74, 62, W, { dir: 'ltr' }); p.text(rec ? 'שיא חדש!' : `השיא שלך: ${num(old)}`, 160, 126, 26, rec ? Y : G); });
     if (rec) this.after(.4, () => this.fx.burst(new THREE.Vector3(0, 4.4, -6.2), [Y, O, G, '#6fb8ff'], 90, 5, { life: 1.8, size: .15 })); this.after(1.1, () => { if (this.state === 'over') this.show(this.big, this.bAgain, this.bMenu); });
   }
   newRound() {
+    track('round_start', { ...this.facts(), round: this.round });
     if (this.mode === 'mix') return this.minute(); if (this.mode === 'beach') return this.beach.wave();
     this.state = 'play'; this.results = []; this.gold = this.round > 1 ? 1 : 0; this.queue = waves(this.round); this.show(this.panel, this.big); this.drawPanel(); this.sound.begin(); this.world.hour(this.round);
     if (this.cup) { const c = this.cup; this.say((p) => { p.text(`סיבוב ${c.leg + 1} מתוך ${c.legs.length}`, 160, 56, 44, TEAM[c.who][1]); p.text(this.mode === 'ducks' ? `${PER} ברווזים` : `${PER} צלחות`, 160, 112, 30, W); }); } else this.say((p) => { p.text(`סיבוב ${this.round}`, 160, 56, 62, Y); p.text(`צריך לפגוע ב-${need(this.round, this.level)} מתוך ${PER}`, 160, 114, 26, W); });
@@ -198,6 +216,7 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   }
   /** One shot. Returns what it met, so the controller can answer. */
   shoot(o, d) {
+    if (this.halt) return this.answer(o, d);
     if (this.state === 'lesson' && this.bSkip.hit(o, d, .1) > 0) { this.sound.smash(this.bSkip.position); this.taught(); return true; }
     if (this.net?.guest) { if (this.bAgain.hit(o, d, .1) > 0) { this.net.send('again'); this.bAgain.t = .4; this.sound.clang(this.bAgain.position); return true; } if (this.bMenu.hit(o, d, .1) > 0) { this.sound.clang(this.bMenu.position); this.out(); return true; } return this.poke(o, d); }
     if (!this.live) {
@@ -218,6 +237,7 @@ rec(m) { return this.level === 1 ? m : `${m}-${this.level}`; }
   reload() { this.shells = 2; if (this.state === 'play' && this.mode !== 'beach') this.drawPanel(); }
   update(dt) {
     if (this.net?.guest) return this.net.follow(dt);
+    if (this.halt) { for (const b of [this.big, this.bOn, this.bMenu]) { b.t = Math.min(1, b.t + dt * 4); b.scale.setScalar(.6 + .4 * (1 - (1 - b.t) ** 3)); } return; }
     if (this.hold > 0) return this.waiting(dt); this.time += dt; for (const j of [...this.jobs]) { j.t -= dt; if (j.t <= 0) { const i = this.jobs.indexOf(j); if (i >= 0) { this.jobs.splice(i, 1); j.f(); } } }
     for (const b of this.boards) if (b.visible && b !== this.panel) { b.t = Math.min(1, b.t + dt * 4); const e = 1 - (1 - b.t) ** 3; b.scale.setScalar(.6 + .4 * e); }
     for (const t of [...this.targets]) { t.age += dt; (t.type === 'duck' ? this.fly : t.type === 'still' ? this.stand : this.arc).call(this, t, dt); } if (this.state === 'lesson') this.teach(dt); if (this.run && this.state === 'play' && this.mode === 'mix') this.tick(dt); if (this.mode === 'beach') this.beach.update(dt);

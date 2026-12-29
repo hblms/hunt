@@ -5,7 +5,7 @@ const T = {}, G = {}; let head = null, buf = null, start = 0;
 export const stock = { ok: false, share: 0, sounds: {}, sky: null };
 // which pictures a model has: bumps, and roughness with metal (otherwise the two numbers are used)
 const MODELS = { tank: [1, 1], jeep: [1, [.62, .25]], heli: [1, 1], plane: [0, [.5, .12]], ship: [1, 1], gun: [1, 1], bag: [1, [.95, 0]], hedgehog: [0, [.8, .5]], palm: [1, [.85, 0]], chute: [0, [.8, 0]], arm: [1, [.75, 0]], ammobox: [0, 1], woodbox: [1, 1], radio: [1, 1], lamp: [1, 1], stone: [1, [.95, 0]] };
-export const SURFACES = [['sand_d', 1], ['sand_n', 0], ['conc_d', 1], ['wood_d', 1], ['cliff_d', 1], ['hull_d', 1], ['hull_n', 0]], FILMS = ['boom', 'smoke'], SOUNDS = ['shot', 'shot2', 'shot3', 'cannon', 'cannon2', 'cannon3', 'gun', 'boom1', 'boom2', 'splash', 'wash', 'heli', 'plane', 'tank', 'jeep', 'boat', 'surf', 'fire'];
+export const SURFACES = [['sand_d', 1], ['sand_n', 0], ['conc_d', 1], ['wood_d', 1], ['cliff_d', 1], ['hull_d', 1], ['hull_n', 0]], FILMS = ['boom', 'smoke'], SOUNDS = ['shot', 'shot2', 'shot3', 'cannon', 'cannon2', 'cannon3', 'gun', 'boom1', 'boom2', 'splash', 'wash', 'heli', 'plane', 'tank', 'jeep', 'boat', 'surf', 'fire', 'duck1', 'duck2', 'duck3', 'flock', 'birds', 'frogs', 'brook', 'pump', 'click', 'shell', 'shatter', 'clap', 'woah', 'woah2'];
 /** Every file, for the page that keeps the game on the device. */
 export const files = () => ['shapes.bin', 'sky.bin', ...Object.entries(MODELS).flatMap(([m, [n, r]]) => [m + '_d.webp', ...(n ? [m + '_n.webp'] : []), ...(r === 1 ? [m + '_r.webp'] : [])]), ...SURFACES.map(([n]) => n + '.webp'), ...FILMS.map((n) => n + '.webp'), ...[1, 2, 3, 4, 5].map((i) => `sky${i}.webp`), ...SOUNDS.map((s) => s + '.mp3')];
 
