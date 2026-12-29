@@ -38,7 +38,7 @@ export class Pix {
     const c = glyph(t, px, col, dir), w = c.adv; this.g.drawImage(c, Math.round(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x) - c.pad, Math.round(y - c.height / 2)); return this;
   }
   rect(x, y, w, h, col) { x = this.side(x, w); this.g.fillStyle = this.k > 1 ? CALM[col] || col : col; this.g.fillRect(x, y, w, h); return this; }
-  icon(rows, x, y, col, k = 1) { x = this.side(x, rows[0].length * k); this.g.fillStyle = col; rows.forEach((r, b) => [...r].forEach((v, a) => v === '#' && this.g.fillRect(x + a * k, y + b * k, k, k))); return this; }
+  icon(rows, x, y, col, k = 1) { x = this.side(x, rows[0].length * k); this.g.fillStyle = col; if (this.k > 1 && FINE.has(rows)) { const g = this.g; g.save(); g.translate(x, y); g.scale(k, k); g.fillStyle = CALM[col] || col; g.strokeStyle = g.fillStyle; FINE.get(rows)(g); g.restore(); return this; } rows.forEach((r, b) => [...r].forEach((v, a) => v === '#' && this.g.fillRect(x + a * k, y + b * k, k, k))); return this; }
 }
 
 /** A wooden sign: frame, posts and a pixel face. Signs can be shot at. */
@@ -52,8 +52,8 @@ export class Board extends THREE.Group {
   draw(fn) { this.fn = fn; this.pix.draw(fn); return this; }
   /** On the beach the same sign is a painted steel plate with smooth letters. */
   real(on) {
-    if (on === !!this.isReal) return; this.isReal = on; if (on && !this.plate) { const [w, h, s, posts] = this.args, W = w * s, H = h * s, k = new Kit(6), e = Math.min(.035, H * .09); k.b(W + e * 3.2, H + e * 3.2, .05, '#4a5138', [0, 0, -.045], [0, 0, 0], { b: .012 }).b(W + e * .9, H + e * .9, .05, '#1d211c', [0, 0, -.028], [0, 0, 0], { b: .008 }); for (const x of [-1, 1]) for (const y of [-1, 1]) k.c(e * .36, e * .36, .02, '#8d9184', [x * (W / 2 + e * .95), y * (H / 2 + e * .95), -.016], [Math.PI / 2, 0, 0], { n: 10 }); if (posts) for (const x of [-1, 1]) k.b(.07, posts + .1, .06, '#3f4538', [x * W * .38, -H / 2 - posts / 2, -.08], [0, 0, 0], { b: .01 }); this.plate = new THREE.Mesh(k.build(), Board.paint); this.fine = new Pix(w, h, s, { k: Math.min(3.2, 1100 / w) }); this.fine.mesh.position.z = .003; this.add(this.plate, this.fine.mesh); this.crude = this.pix; }
-    if (!this.plate) return; this.wood.visible = this.crude.mesh.visible = !on; this.plate.visible = this.fine.mesh.visible = on; this.pix = on ? this.fine : this.crude; if (this.fn) this.pix.draw(this.fn);
+    on = on || false; if (on === (this.isReal || false)) return; this.isReal = on; const wood = on === 'wood'; if (on && !this[wood ? 'timber' : 'plate']) { const [w, h, s, posts] = this.args, W = w * s, H = h * s, e = Math.min(.035, H * .09); if (wood) { /* planks, a frame around them, and posts */ const k = new Kit(1.6, null, true), n = Math.max(2, Math.round(H / .3)); for (let i = 0; i < n; i++) k.b(W + e * 2.4, (H + e * 2) / n - .008, .05, ['#6d4a30', '#5f3f28', '#745034'][i % 3], [0, H / 2 + e - (i + .5) * (H + e * 2) / n, -.032], [0, 0, 0], { b: .008 }); for (const y of [-1, 1]) k.b(W + e * 4.6, e * 1.5, .085, '#c9966a', [0, y * (H / 2 + e * 1.5), -.03], [0, 0, 0], { b: .01 }); for (const x of [-1, 1]) k.b(e * 1.5, H + e * 4.2, .08, '#bb895e', [x * (W / 2 + e * 1.6), 0, -.03], [0, 0, 0], { b: .01 }); if (posts) for (const x of [-1, 1]) k.c(.045, .055, posts + .1, '#a87a52', [x * W * .38, -H / 2 - posts / 2, -.09], [0, 0, 0], { n: 10 }); this.timber = new THREE.Mesh(k.build(), Board.wood); this.timber.castShadow = this.timber.receiveShadow = true; this.add(this.timber); } else { const k = new Kit(6); k.b(W + e * 3.2, H + e * 3.2, .05, '#4a5138', [0, 0, -.045], [0, 0, 0], { b: .012 }).b(W + e * .9, H + e * .9, .05, '#1d211c', [0, 0, -.028], [0, 0, 0], { b: .008 }); for (const x of [-1, 1]) for (const y of [-1, 1]) k.c(e * .36, e * .36, .02, '#8d9184', [x * (W / 2 + e * .95), y * (H / 2 + e * .95), -.016], [Math.PI / 2, 0, 0], { n: 10 }); if (posts) for (const x of [-1, 1]) k.b(.07, posts + .1, .06, '#3f4538', [x * W * .38, -H / 2 - posts / 2, -.08], [0, 0, 0], { b: .01 }); this.plate = new THREE.Mesh(k.build(), Board.paint); this.add(this.plate); } if (!this.fine) { this.fine = new Pix(w, h, s, { k: Math.min(3.2, 1100 / w) }); this.fine.mesh.position.z = .003; this.add(this.fine.mesh); this.crude = this.pix; } }
+    if (!this.fine) return; this.wood.visible = this.crude.mesh.visible = !on; this.fine.mesh.visible = !!on; if (this.plate) this.plate.visible = !!on && !wood; if (this.timber) this.timber.visible = wood; this.pix = on ? this.fine : this.crude; if (this.fn) this.pix.draw(this.fn);
   }
   /** Distance along the ray where it meets the sign, or -1. */
   hit(origin, dir, extra = .1) {
@@ -69,3 +69,13 @@ export const CLOCK = ['....###....', '.....#.....', '...#####.#.', '..#..#..#..'
 export const PLATE = ['...#####...', '.#########.', '###########', '###########', '.#########.', '...#####...'];
 export const SHELL = ['.###.', '#####', '#####', '#####', '#####', '#####', '#####', '#####'];
 export const CROSS = ['#.....#', '.#...#.', '..#.#..', '...#...', '..#.#..', '.#...#.', '#.....#'];
+
+// the same small pictures with smooth lines, for the signs that have smooth letters
+const oval = (g, x, y, a, b, t = 0) => { g.beginPath(); g.ellipse(x, y, a, b, t, 0, 7); g.fill(); };
+const FINE = new Map([
+  [DUCK, (g) => { oval(g, 5, 5.2, 4.6, 2.5); oval(g, 7.4, 2, 1.75, 1.75); g.beginPath(); g.moveTo(.2, 2.6); g.quadraticCurveTo(1, 5, 3, 5); g.lineTo(2, 7); g.fill(); g.beginPath(); g.moveTo(6, 2.4); g.lineTo(9, 2.4); g.lineTo(8.6, 5); g.lineTo(5.6, 5); g.fill(); g.beginPath(); g.moveTo(8.8, 1.3); g.lineTo(11, 2.2); g.lineTo(8.8, 2.9); g.fill(); }],
+  [PLATE, (g) => { oval(g, 5.5, 3.4, 5.5, 2.1); oval(g, 5.5, 2.3, 3.2, 1.6); }],
+  [CLOCK, (g) => { g.lineWidth = 1.1; g.lineCap = 'round'; g.beginPath(); g.arc(5.5, 5.4, 3.7, 0, 7); g.moveTo(4.4, .5); g.lineTo(6.6, .5); g.moveTo(5.5, 5.4); g.lineTo(5.5, 3.2); g.moveTo(5.5, 5.4); g.lineTo(7, 5.4); g.moveTo(9, 1.7); g.lineTo(9.5, 2.2); g.stroke(); }],
+  [SHELL, (g) => { g.beginPath(); g.roundRect(.5, 0, 4, 5.6, [1.4, 1.4, 0, 0]); g.fill(); g.fillStyle = '#e0b04a'; g.fillRect(.2, 5.7, 4.6, 2.2); }],
+  [CROSS, (g) => { g.lineWidth = 1.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(1, 1); g.lineTo(6, 6); g.moveTo(6, 1); g.lineTo(1, 6); g.stroke(); }],
+]);
