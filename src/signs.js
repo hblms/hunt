@@ -7,6 +7,7 @@ const ART = {
   vr: (g) => { line(g, SAND, 'M8 20h58v34H46l-9-10-9 10H8zM8 28q29-26 58 0'); line(g, LEAF, 'M88 12h54v36H88zM78 58h74M106 48v10m18-10v10'); },
   open: (g) => { line(g, SAND, 'M12 8h126v54H12z'); g.fillStyle = BONE; g.font = '700 40px Assistant, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr'; g.fillText('4821', 75, 37); }, join: (g) => { g.fillStyle = LEAF; for (let i = 0; i < 9; i++) g.fillRect(42 + (i % 3) * 25, 3 + (i / 3 | 0) * 23, 17, 17); },
   cool: (g) => line(g, '#a9d8e8', 'M75 6v58M50 20l50 30M100 20l-50 30M66 11l9 8 9-8M66 59l9-8 9 8M49 31l11 1 0-12M101 39l-11-1 0 12M90 20v12l11-1M60 50v-12l-11 1'),
+  road: (g) => { line(g, SAND, 'M8 24h70V8h30l18 18h16v22H8z'); line(g, LEAF, 'M82 24h30M24 24V6M14 6h22'); for (const x of [34, 116]) { g.fillStyle = BONE; g.beginPath(); g.arc(x, 52, 12, 0, 7); g.fill(); } },
   fast: (g) => { for (const y of [15, 35, 55]) { line(g, SAND, `M66 ${y - 6}h24q14 0 20 6q-6 6-20 6h-24z`); line(g, BONE, `M${y === 35 ? 24 : 36} ${y}H54`); } },
   wide: (g) => line(g, '#ff9a5a', 'M75 2l8 18 19-11-6 20 24 4-22 10 13 18-22-7-5 14-10-13-16 11 1-19-24 1 18-15-17-16 23 3z'),
   wall: (g) => line(g, BONE, 'M28 8h94v54H28zM28 26h94M28 44h94M60 8v18M92 8v18M44 26v18M76 26v18M108 26v18M60 44v18M92 44v18'),
