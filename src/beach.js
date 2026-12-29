@@ -26,6 +26,8 @@ export class Beach {
     this.alarm = new THREE.Mesh(new THREE.SphereGeometry(.6, 12, 8), new THREE.MeshBasicMaterial({ color: '#c01208', transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false })); this.alarm.renderOrder = 30; this.alarm.visible = false; s.add(this.alarm); this.visible(false);
   }
   visible(v) { this.dash.visible = this.radar.visible = this.streaks.visible = this.blast.g.visible = v; if (!v) { this.alarm.visible = false; this.g.sound.burn(0); } this.g.sound.surf(v); }
+  /** The score plate and the radar are not needed behind the menu. */
+  desk(v) { this.dash.visible = this.radar.visible = v; }
   get level() { return this.g.level; }
   /** Everything gets a little quicker with every wave. */
   get pace() { return PACE[this.level] * Math.min(1.5, 1 + (this.g.round - 1) * .03); }

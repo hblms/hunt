@@ -19,7 +19,7 @@ export class Net {
   constructor(game, ver) {
     this.g = game; this.ver = ver; this.on = false; this.role = null; this.out = []; this.deep = 0; this.snaps = []; this.pets = new Map(); this.lights = []; this.burning = 0; game.net = this;
     const at = this.at = { blast: game.beach.blast, sound: game.sound, fx: game.fx, place: game.world.place, beach: game.beach };
-    for (const [w, names] of Object.entries(ECHO)) for (const n of names) { const o = at[w], f = o[n]; o[n] = (...a) => { if (this.on && !this.deep && game.mode === 'beach' && game.state !== 'menu' && !this.full) this.out.push(['do', w, n, enc(a)]); this.deep++; try { return f.apply(o, a); } finally { this.deep--; } }; }
+    for (const [w, names] of Object.entries(ECHO)) for (const n of names) { const o = at[w], f = o[n]; o[n] = (...a) => { if (this.on && !this.deep && game.mode === 'beach' && !game.lobby && !this.full) this.out.push(['do', w, n, enc(a)]); this.deep++; try { return f.apply(o, a); } finally { this.deep--; } }; }
     // what these do inside happens on both sides anyway
     for (const [o, n] of [[at.blast, 'glow'], [at.blast, 'update'], [at.fx, 'update']]) { const f = o[n]; o[n] = (...a) => { this.deep++; try { return f.apply(o, a); } finally { this.deep--; } }; }
     addEventListener('pagehide', () => this.leave());
@@ -79,13 +79,13 @@ export class Net {
     if (m[0] === 'wave') { b.blast.clear(); g.world.hour(+m[1] || 1); } else if (m[0] === 'say') { const ops = m[1].filter((q) => ['text', 'rect'].includes(q[0])); g.say((p) => { for (const [n, ...a] of ops) p[n](...a); }); } else if (m[0] === 'hurt') b.red = Math.max(b.red, +m[1] || 0); else if (m[0] === 'pling') g.onHit?.();
   }
   /** Remembers what is drawn on the big sign, so that it can be drawn on the other side too. */
-  sign(fn) { if (!this.host || this.g.mode !== 'beach') return; const L = [], p = new Proxy({}, { get: (_, n) => (...a) => { L.push([n, ...a]); return p; } }); fn(p); this.send('say', L); }
+  sign(fn) { if (!this.host || this.g.lobby || this.g.mode !== 'beach') return; const L = [], p = new Proxy({}, { get: (_, n) => (...a) => { L.push([n, ...a]); return p; } }); fn(p); this.send('say', L); }
   gun(w) { return [w.point.x, w.point.y, w.point.z, w.heat, w.kick].map(r2).concat(w.hot ? 1 : 0); }
   take(w, a) { w.point.set(a[0], a[1], a[2]); w.heat = a[3]; w.kick = a[4]; w.hot = !!a[5]; }
   /** Called once a frame on both sides. */
   tick(now, paused) {
     if (!this.on) return; if (this.out.length && this.ev?.readyState === 'open') { this.ev.send(JSON.stringify(this.out)); this.out = []; }
-    const g = this.g, b = g.beach, sea = g.mode === 'beach' && g.state !== 'menu'; if (now - (this.sent || 0) < (sea ? 30 : 200) || this.st?.readyState !== 'open' || this.st.bufferedAmount > 60e3) return; this.sent = now;
+    const g = this.g, b = g.beach, sea = g.mode === 'beach' && !g.lobby; if (now - (this.sent || 0) < (sea ? 30 : 200) || this.st?.readyState !== 'open' || this.st.bufferedAmount > 60e3) return; this.sent = now;
     if (this.role === 'guest') return this.st.send(JSON.stringify({ n: r2(now), g: this.gun(b.guns[1]) }));
     const one = (f, dead) => { const m = f.m, p = m.position, q = m.rotation, k = f.k, a = [f.id, KINDS.indexOf(k), dead, r2(p.x), r2(p.y), r2(p.z), r3(q.x), r3(q.y), r3(q.z), r2(f.now || 0)]; if (k === 'boat') a.push(r3(m.ramp.rotation.x), ['in', 'open', 'out'].indexOf(f.step), r2(f.back || 0)); if (k === 'tank') a.push(...m.top.position.toArray().map(r2), r3(m.top.rotation.x), r3(m.top.rotation.y), r3(m.top.rotation.z)); if (k === 'ship') a.push(r3(m.guns[0].rotation.y), r3(m.guns[1].rotation.y), f.way || 1, r3(f.yaw || 0)); return a; };
     this.st.send(JSON.stringify(sea ? { n: r2(now), z: paused ? 1 : 0, s: g.state, on: b.on ? 1 : 0, r: g.round, l: g.level, sc: g.score, gs: b.guns.map((w) => w.score), h: r2(b.health), a: b.ammo, big: g.big.visible ? 1 : 0, w: g.hold > 0 ? Math.ceil(g.hold) : 0, g: this.gun(b.guns[0]), F: [...b.foes.map((f) => one(f, 0)), ...b.falls.map((f) => one(f, 1))], L: (b.lights || []).slice(0, 6).map((q) => [r2(q.p.x), r2(q.p.y), r2(q.p.z), r2(q.w)]), b: b.falls.filter((f) => f.wreck || f.sea).length } : { n: r2(now), s: 'menu' }));
