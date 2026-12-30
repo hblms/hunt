@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node tools/sums.mjs && esbuild src/main.js --bundle --minify --format=iife --legal-comments=eof --outfile=game.js",
+    "build": "node tools/sums.mjs && esbuild src/main.js --bundle --minify --format=iife --legal-comments=eof --outfile=game.js && npm run -s mud",
+    "mud": "esbuild src/mud/main.js --bundle --minify --format=iife --legal-comments=eof --outfile=mud/mud.js --log-level=warning",
     "test": "node test/flat.mjs bDucks && node test/flat.mjs bPlates && node test/quest.mjs && node test/beach.mjs && node test/beachvr.mjs"
   },
   "devDependencies": {

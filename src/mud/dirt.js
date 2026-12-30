@@ -1,0 +1,23 @@
+// Flying mud, spray, smoke, flames and fireworks: one cloud of points that the graphics card moves by itself.
+import * as THREE from 'three';
+export const CLOD = 0, SPRAY = 1, SMOKE = 2, FIRE = 3, SPARK = 4;
+export class Dirt {
+  constructor(scene, n = 1400) {
+    this.n = n; this.i = 0; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.a.array.fill(-99); for (const q of [this.a, this.b, this.c]) q.setUsage(THREE.DynamicDrawUsage); const I = new THREE.InstancedBufferGeometry(); I.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); I.setIndex([0, 1, 2, 0, 2, 3]); I.setAttribute('a', this.a); I.setAttribute('b', this.b); I.setAttribute('c', this.c); I.instanceCount = n;
+    this.u = { uT: { value: 0 }, light: { value: new THREE.Color('#fff') }, wet: { value: 0 } }; const m = new THREE.Mesh(I, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: this.u,
+      vertexShader: `attribute vec4 a, b, c; uniform float uT; varying vec2 v; varying vec4 k; varying float sd; // a: place, birth; b: speed, life; c: size, kind, seed, growth
+      void main() { float t = uT - a.w, l = t / b.w; if (t < 0. || l > 1.) { gl_Position = vec4(2., 2., 2., 1.); return; } float kind = c.y; float drag = kind < .5 ? .35 : kind < 1.5 ? 1.6 : kind < 2.5 ? 1.3 : kind < 3.5 ? 2.2 : 1.5, g = kind < .5 ? 11. : kind < 1.5 ? 6. : kind < 2.5 ? -.5 : kind < 3.5 ? -3. : 3.2; float s = (1. - exp(-drag * t)) / drag; vec3 p = a.xyz + b.xyz * s; p.y -= g * t * t * .5; float size = c.x * (1. + c.w * l); vec4 e = viewMatrix * vec4(p, 1.); float an = c.z * 6.28 + t * (c.z - .5) * 14. * step(kind, .5), ca = cos(an), sa = sin(an); vec2 q = mat2(ca, sa, -sa, ca) * position.xy; if (kind < .5 || kind > 3.5) { vec3 w = (viewMatrix * vec4(b.xyz * exp(-drag * t) - vec3(0., g * t, 0.), 0.)).xyz; float sp = length(w.xy); if (sp > .5) { vec2 d = w.xy / sp; q = position.xy; q = d * q.y * (1. + min(sp * (kind > 3. ? .22 : .06), 3.)) + vec2(d.y, -d.x) * q.x; } } e.xy += q * size; gl_Position = projectionMatrix * e; v = position.xy; k = vec4(l, kind, c.z, t); sd = smoothstep(.25, .9, -e.z); }`,
+      fragmentShader: `uniform vec3 light; uniform float wet; varying vec2 v; varying vec4 k; varying float sd; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+      void main() { float d = length(v), z = n(v * 2.6 + k.z * 40.), l = k.x, a; vec3 c; float add = 0.;
+        if (k.y < .5) { a = smoothstep(1., .8, d + z * .75); float s = clamp(.5 + v.y * .45 + (z - .5) * .5, 0., 1.); c = mix(vec3(.028, .018, .011), vec3(.115, .076, .047), s) * light + wet * smoothstep(.72, .95, s) * .28; a *= smoothstep(1., .85, l); }
+        else if (k.y < 1.5) { a = smoothstep(1., .1, d + z * .55) * .5 * (1. - l) * smoothstep(0., .08, l + .03); c = vec3(.21, .15, .1) * light; }
+        else if (k.y < 2.5) { a = smoothstep(1., .0, d + z * .5) * .3 * (1. - l) * smoothstep(0., .1, l); c = vec3(.33, .32, .31) * light; }
+        else if (k.y < 3.5) { a = smoothstep(1., .1, d + z * .7) * (1. - l); c = mix(vec3(3.2, 1.7, .5), vec3(1.6, .3, .04), l + d * .4); add = 1.; }
+        else { a = smoothstep(1., .0, d) * (1. - l * l); vec3 hue = .5 + .5 * cos(6.28 * (floor(k.z * 5.) / 5. + vec3(0., .33, .67))); c = mix(vec3(1., .9, .7), hue, min(1., l * 3.)) * 2.6; add = 1.; }
+        a *= mix(sd, 1., step(3., k.y)); if (a < .012) discard; gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor = vec4(gl_FragColor.rgb * a, a * (1. - add)); }` })); m.frustumCulled = false; m.renderOrder = 7; scene.add(m); this.mesh = m; }
+  put(kind, x, y, z, vx, vy, vz, life, size, grow = 0) { const i = this.i, j = i * 4, { a, b, c } = this; a.array[j] = x; a.array[j + 1] = y; a.array[j + 2] = z; a.array[j + 3] = this.u.uT.value; b.array[j] = vx; b.array[j + 1] = vy; b.array[j + 2] = vz; b.array[j + 3] = life; c.array[j] = size; c.array[j + 1] = kind; c.array[j + 2] = Math.random(); c.array[j + 3] = grow; this.i = (i + 1) % this.n; this.fresh = true; }
+  update(t) { this.u.uT.value = t; if (this.fresh) { this.fresh = false; for (const q of [this.a, this.b, this.c]) q.needsUpdate = true; } }
+}
