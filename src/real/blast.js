@@ -59,7 +59,7 @@ export class Blast {
   /** A shell on the wall of the bunker: a lot of dust, but little smoke in front of the eyes. */
   wall(p) { this.puff(p, { k: 5, add: 1, c: [3, 2.2, 1.3], s: 3, to: 4, life: .1, a: 1, in: 0 }); for (let i = 0; i < 4; i++) this.puff(p, { k: 2 + (i & 1), add: .6, c: i < 2 ? FIRE : EMBER, s: .7, to: 2, life: rnd(.25, .45), v: V(rnd(-3, 3), rnd(0, 3), rnd(-2, 0)), a: .95, drag: 3, in: .02 }); for (let i = 0; i < 6; i++) this.puff(p, { c: i % 2 ? SAND : [.5, .47, .43], s: .5, to: rnd(1.6, 2.6), life: rnd(.6, 1.15), v: V(rnd(-4, 4), rnd(2, 5), rnd(-3, -.5)), g: 5, a: .6, drag: 1.6 }); this.chunk(p, 7, 6, .09); }
   /** Soft shadows under machines; call once for each, then settle(). */
-  shade(x, z, w, l, yaw, a = .6) { if (way.ship) return; if (this.shadeN < 24) this.lay(this.shadeN++, x, z, w, l, yaw, 0, a); }
+  shade(x, z, w, l, yaw, a = .6) { if (way.ship || way.air) return; if (this.shadeN < 24) this.lay(this.shadeN++, x, z, w, l, yaw, 0, a); }
   settle() { for (let i = this.shadeN; i < (this.lastN || 0); i++) this.marks.setMatrixAt(i, OFF); this.lastN = this.shadeN; this.shadeN = 0; this.marks.instanceMatrix.needsUpdate = true; }
   update(dt, eye) {
     if (this.F?.length) for (const f of [...this.F]) { if ((f.w -= dt) > 0) continue; f.t += dt; if (f.t > 6.5) { this.F.splice(this.F.indexOf(f), 1); continue; } f.v.y = Math.max(-1.1, f.v.y - 8 * dt); f.v.x += dt * .3; f.v.z *= 1 - dt * .5; f.p.addScaledVector(f.v, dt); const k = Math.min(1, (6.5 - f.t) * 1.2); this.glow(f.p, (5 + Math.sin(f.t * 31) * .5) * k, [1.7, .42, .22], .9); this.glow(f.p, 1.4 * k, [2.6, 2, 1.7], 1); if ((f.s = (f.s || 0) - dt) < 0) { f.s = .07; this.puff(f.p, { c: [.8, .52, .47], s: .5, to: 2.8, life: 2.8, v: V(.3, .3, 0), a: .55, drag: .3 }); } }

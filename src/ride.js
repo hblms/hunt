@@ -1,6 +1,6 @@
 // The escape on the back of the pickup: the same gun and the same machines, but the enemy comes from behind along the coast road, and there is a place to reach.
 import * as THREE from 'three';
-import { H, SEA as SEA0 } from './real/place.js'; import { wave } from './real/ocean.js'; import { bend, slope, way } from './real/road.js';
+import { H, SEA as SEA0 } from './real/place.js'; import { wave } from './real/ocean.js'; import { bend, slope, way } from './real/road.js'; import { CLOUDS } from './real/sky.js';
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, pick = (a) => a[Math.floor(Math.random() * a.length)], V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const SPEED = 15, LONG = 2000, AFTER = 26;
 // where a jeep can settle behind the truck: metres to the side, metres back
@@ -9,7 +9,7 @@ const SLOTS = [[-1.8, 15], [1.9, 19], [-1.9, 25], [1.8, 30], [0, 37], [-2, 44], 
 const EVERY = [[7.4, 4.6], [5.6, 2.9], [5.2, 2.7]];
 
 export class Ride {
-  constructor(beach) { this.b = beach; this.long = LONG; this.top = SPEED; this.end0 = AFTER; this.left = LONG; this.v = 0; this.next = 2.5; this.n = 0; this.t = 0; this.crate = LONG * .68; this.crates = 0; this.end = 0; this.list = []; }
+  constructor(beach) { this.b = beach; this.long = LONG; this.top = SPEED; this.end0 = AFTER; this.close = 90; this.marks = [1000, 500]; this.left = LONG; this.v = 0; this.next = 2.5; this.n = 0; this.t = 0; this.crate = LONG * .68; this.crates = 0; this.end = 0; this.list = []; }
   /** 0 at the bunker, 1 at the harbour. */
   get share() { return clamp(1 - this.left / this.long, 0, 1); }
   every() { const [a, z] = EVERY[this.b.level]; return a + (z - a) * this.share; }
@@ -18,13 +18,13 @@ export class Ride {
     const k = this.share, b = this.b, has = (q) => b.foes.filter((f) => f.k === q).length, two = b.duo ? 2 : 1; if (this.n < 2) return 'jeep'; if (!this.list.length) this.list = k < .3 ? ['jeep', 'plane', 'jeep'] : k < .6 ? ['jeep', 'heli', 'jeep', 'plane'] : ['jeep', 'jeep', 'heli', 'plane', 'jeep']; const q = this.list.shift(); return q === 'heli' && has('heli') >= two ? 'jeep' : q === 'plane' && has('plane') > two ? 'jeep' : q;
   }
   update(dt) {
-    const b = this.b, g = b.g, run = way.run; this.t += dt; const stop = this.left < 0; this.v = stop ? Math.max(0, this.top * Math.min(1, (this.left + this.end0 + 1) / 18)) : Math.min(this.top, this.v + dt * 5); if (stop && this.left <= -this.end0) this.v = 0; this.left -= this.v * dt; way.run = run + this.v * dt; this.roll(dt); b.time += dt;
-    const near = this.left < 90; if (!near && (this.next -= dt) < 0) { const most = Math.round((3 + this.share * 3 + (b.level > 1 ? 1 : 0)) * (b.duo ? 1.5 : 1)); if (b.foes.filter((f) => f.k !== 'shell' && f.k !== 'crate').length < most) { this.add(this.who()); this.n++; this.next = this.every() * rnd(.85, 1.15) / (b.duo ? 1.6 : 1); } else this.next = .7; }
+    const b = this.b, g = b.g, run = way.run; this.t += dt; const stop = this.left < 0; this.v = this.air ? this.top : stop ? Math.max(0, this.top * Math.min(1, (this.left + this.end0 + 1) / 18)) : Math.min(this.top, this.v + dt * 5); if (stop && this.left <= -this.end0 && !this.air) this.v = 0; this.left -= this.v * dt; way.run = run + this.v * dt; this.roll(dt); b.time += dt;
+    const near = this.left < this.close; if (!near && (this.next -= dt) < 0) { const most = Math.round((3 + this.share * 3 + (b.level > 1 ? 1 : 0)) * (b.duo ? 1.5 : 1)); if (b.foes.filter((f) => f.k !== 'shell' && f.k !== 'crate').length < most) { this.add(this.who()); this.n++; this.next = this.every() * rnd(.85, 1.15) / (b.duo ? 1.6 : 1); } else this.next = .7; }
     if (this.left < this.crate && !near) { this.crate -= this.long * .3; this.drop(); }
     if ((b.away = (b.away ?? 3) - dt) < 0) { b.away = rnd(5, 12); g.sound.far(V(rnd(-200, 200), 6, -340)); }
     for (const f of [...b.foes]) { this.move(f, dt, near); if (!b.on) return; }
-    const m = Math.ceil(this.left / 10); if (m !== this.m) { this.m = m; b.dirty = true; } for (const at of [1000, 500]) if (this.said !== at && this.left <= at && this.left > at - 30) { this.said = at; g.fx.text(V(0, 3.4, -9), `עוד ${at} מטר`, '#6fb8ff', .8, 'rtl'); g.sound.radio(); }
-    if (stop && !this.v && !this.end) { this.end = 1; b.arrive(); }
+    const m = Math.ceil(this.left / this.long * 150); if (m !== this.m) { this.m = m; b.dirty = true; } for (const at of this.marks) if (this.said !== at && this.left <= at && this.left > at - 90) { this.said = at; g.fx.text(V(0, 3.4, -9), `עוד ${at} מטר`, '#6fb8ff', .8, 'rtl'); g.sound.radio(); }
+    if (stop && (this.air ? this.left < -this.end0 : !this.v) && !this.end) { this.end = 1; b.arrive(); }
   }
   /** The world moves by. Also on the device that only watches. */
   roll(dt) { this.b.blast.drift = this.v; this.b.place.road.move(dt, this.left); }
@@ -86,4 +86,44 @@ export class Voyage extends Ride {
   /** A pillar of water. */
   column(p, s) { this.b.blast.films?.add(V(p.x, SEA0 + s * .46, p.z), s, 2, 2.2); }
   leave(f, dt) { const p = f.m.position; f.gs = (f.gs ?? this.v) * Math.exp(-dt * .9); p.z -= (this.v - f.gs) * dt; return p.z < -260; }
+}
+
+const S3 = [[-14, 8, -50], [13, 5, -56], [0, 10, -64], [-24, 3, -72], [22, 11, -76], [6, -5, -60]], FT = [[9.5, 6.6], [8.2, 5.2], [7.2, 4.3]];
+/** The flight home: fighters that settle behind the tail, missiles that have to be shot on the way, clouds that hide everything, and heavy bombers. */
+export class Flight extends Ride {
+  constructor(beach) { super(beach); this.air = true; this.long = this.left = 8600; this.top = 62; this.v = 62; this.end0 = 230; this.close = 420; this.marks = [4000, 2000]; this.crate = this.long * .7; this.bigs = CLOUDS.map((c) => c * this.long - 40); this.mist = CLOUDS.map((c) => c * this.long + 130); this.first = true; }
+  who() { return 'plane'; }
+  every() { const [a, z] = FT[this.b.level]; return a + (z - a) * this.share; }
+  update(dt) { const b = this.b, g = b.g; if (this.mist.length && this.left < this.mist[0]) { this.mist.shift(); g.fx.text(V(0, 3.2, -9), 'נכנסים לענן!', '#ffffff', .85, 'rtl'); } if (this.bigs.length && this.left < this.bigs[0]) { this.bigs.shift(); this.heavy(); } super.update(dt); }
+  /** After the end the plane flies on while the sign is read. */
+  glide(dt) { this.left -= this.v * dt; way.run += this.v * dt; this.roll(dt); }
+  roll(dt) {
+    const b = this.b, B = b.blast, up = b.foes.filter((f) => f.k === 'mis'); B.drift = 30; const k = b.g.world.sky.move(dt, this.left, this.long, up.length > 0) || 0;
+    for (const f of up) { b.warn.hit(f.p); f.seen ??= (b.g.sound.alert(true), performance.now() - (this.cry ?? -1e5) > 7000 && (this.cry = performance.now(), b.g.fx.text(V(clamp(f.p.x * .3, -4, 4), 4.1, -9), 'טיל!', '#ff5a43', .9, 'rtl')), 1); if ((f.tr = (f.tr || 0) - dt) < 0) { f.tr = .03; B.puff(V(f.p.x, f.p.y, f.p.z - 2), { c: [.3, .29, .29], s: .8, to: 3.4, life: 1.9, v: V(rnd(-.3, .3), rnd(-.2, .4), 0), a: .85, drag: .6 }); } B.glow(V(f.p.x, f.p.y, f.p.z + .4), 3, [3.2, 1.3, .35]); }
+    if (Math.random() < dt * (3 + k * 60)) B.puff(V(rnd(-9, 9), rnd(-3, 7), -4), { add: .3, c: [1, 1.03, 1.06], s: rnd(2, 4), to: rnd(7, 11), life: .7, v: V(0, 0, -26), a: .09 }); /* our own engine smokes when things are bad */ if (b.health < 50 && Math.random() < dt * 16) B.puff(V(-7.2 + rnd(-.3, .3), 3, -2.5), { c: [.12, .115, .11], s: .8, to: 4, life: 1.6, v: V(0, .3, -14), a: b.health < 25 ? .75 : .45, drag: .3 });
+  }
+  add() { const b = this.b, slot = S3.find((s) => !b.foes.some((f) => f.slot === s)) || pick(S3), s = Math.sign(slot[0]) || pick([-1, 1]), f = b.add('plane', { slot, u: V(-s * 12, -8, 30), v: 6, now: 5, wait: rnd(1, 2), fish: rnd(3.2, 7), stay: rnd(13, 17) }); f.p.set(slot[0] + s * rnd(50, 90), rnd(24, 44), -210); }
+  heavy() { const b = this.b, g = b.g, s = pick([-1, 1]), f = b.add('big', { snd: 'plane', side: s, slot: [s * 13, 5, -58], u: V(), v: 5, now: 1, wait: 6, fish: 4.5, stay: 24 }); f.p.set(s * 62, -14, -165); g.sound.radio(); g.after(1.2, () => b.on && g.fx.text(V(s * 2.4, 4.4, -9), 'מפציץ כבד!', '#ffe14a', .85, 'rtl')); if (!this.told) { this.told = 1; g.after(3, () => b.on && g.fx.text(V(0, 3.5, -9), 'פגז אחד בכנף!', '#ffffff', .7, 'rtl')); } }
+  drop() { const f = this.b.add('crate'); f.p.set(rnd(-7, 7), 12, -12); f.back = 2.2; this.b.g.sound.radio(); }
+  /** A missile leaves the wing. It winds, and it is slow enough to be shot. */
+  fish(f) { const b = this.b; if (b.foes.filter((q) => q.k === 'mis').length >= TWO[b.level] + (b.duo ? 1 : 0)) return false; const t = b.add('mis', { v: (this.first ? 11 : 14) * b.pace, to: V(rnd(-1.6, 1.6), rnd(.2, 1.6), -3), by: f.p.clone(), from: f.p.clone(), t: 0 }); this.first = false; t.p.copy(f.p); t.len = t.from.distanceTo(t.to); b.blast.muzzle(f.p, V(0, 0, 1), 5); b.g.sound.whistle?.(f.p, t.len / t.v); return true; }
+  /** Pulls a plane towards a place, and leans it into the turn. */
+  steer(f, x, y, z, k, a, dt, heavy = 1) {
+    const u = f.u, p = f.p, was = u.x; u.x += clamp(clamp((x - p.x) * .6, -k, k) - u.x, -a * dt, a * dt); u.y += clamp(clamp((y - p.y) * .6, -k * .7, k * .7) - u.y, -a * dt, a * dt); u.z += clamp(clamp((z - p.z) * .55, -k, k * 1.7) - u.z, -a * 1.6 * dt, a * 1.6 * dt); p.addScaledVector(u, dt); f.lean = damp(f.lean || 0, dt ? clamp(-(u.x - was) / dt * .06, -1.1, 1.1) * heavy : 0, 3.5, dt); f.m.rotation.set(-Math.atan2(u.y, 45 + u.z * .5), Math.atan2(u.x, 45 + u.z * .5), f.lean + Math.sin(f.age * 2.1 + f.s) * .04 * heavy);
+  }
+  move(f, dt, near) {
+    const b = this.b, g = b.g, m = f.m, p = f.p, B = b.blast, W = b.pace, far = p.length(); f.age += dt; f.wait -= dt; f.fish -= dt; const blind = g.world.sky.inside(this.left, this.long) > .5;
+    if (f.k === 'plane') {
+      const [x, y, z] = f.slot; if (near && !f.out) f.out = 2; if (f.age > f.stay && !f.out) { f.out = 1; f.over = rnd(-6, 6); g.sound.zip?.(p, V(f.over, 9, 0)); } if (f.out === 1) this.steer(f, f.over, 10.5, 60, 24 * W, 20, dt); else if (f.out) this.steer(f, x * 7, 40, -260, 26, 16, dt); else this.steer(f, x + Math.sin(f.age * .8 + f.s) * 11, y + Math.sin(f.age * .63 + f.s * 2) * 5, z + Math.sin(f.age * .41 + f.s) * 9, 20 * W, 15 * W, dt); if (p.z > 12 || f.out === 2 && far > 190) return b.drop(f);
+      m.updateMatrixWorld(); if (f.out !== 2 && !blind && far < 105 && p.z < -22 && f.wait < 0) { f.wait = rnd(2, 3.1); f.n = 4; } if (f.n > 0 && (f.gap = (f.gap || 0) - dt) < 0) { f.gap = .11; f.n--; b.strafe(m.localToWorld(V(f.n % 2 ? 1.9 : -1.9, -.2, 2)), .52); } if (!f.out && !blind && far < 85 && f.fish < 0) f.fish = this.fish(f) ? rnd(11, 15) : 2;
+    } else if (f.k === 'big') {
+      const [x, y, z] = f.slot, away = f.age > f.stay || near; this.steer(f, away ? x * 5 : x + Math.sin(f.age * .3) * 6, away ? 25 : y + Math.sin(f.age * .4) * 2, away ? -260 : z, 15, 7, dt, .35); if (away && far > 190) return b.drop(f); m.updateMatrixWorld(); if (!away && !blind && far < 110) { if (f.wait < 0) { f.wait = rnd(5, 6.4); b.lob(m.localToWorld(V(0, -1.4, 10)), 28, 7, 'big'); } if ((f.gun = (f.gun || 2) - dt) < 0) { f.gun = rnd(1.7, 2.6); f.n = 4; } if (f.n > 0 && (f.gap = (f.gap || 0) - dt) < 0) { f.gap = .14; f.n--; b.strafe(m.localToWorld(V(0, f.n % 2 ? 1.6 : -1.4, f.n % 2 ? 1.4 : 9)), .6); } if (f.fish < 0) f.fish = this.fish(f) ? 12 : 2; }
+    } else if (f.k === 'mis') {
+      f.t += f.v * dt / f.len; f.v = Math.min(f.v + dt * 3, 22 * W); const k = Math.min(1, f.t), w = Math.min(1, k * 4) * (1 - k), old = (f.old ||= V()).copy(p); p.lerpVectors(f.from, f.to, k); p.x += Math.sin(f.age * 3.3 + f.s) * 8 * w; p.y += Math.cos(f.age * 2.7 + f.s) * 5 * w; if (dt > 0) m.rotation.set(-Math.atan2(p.y - old.y, Math.hypot(p.x - old.x, p.z - old.z)), Math.atan2(p.x - old.x, p.z - old.z), f.age * 3); m.scale.setScalar(1.5);
+      if (k >= 1) { b.drop(f); const q = V(p.x, p.y, -4.5); B.boom(q, .7, 'air'); g.sound.blow(q, 'shell'); b.hurt(9, 1, f.by); b.place.shake(1); return; }
+    } else if (f.k === 'crate') { f.age -= dt; f.wait += dt; p.z -= f.back * dt; if (p.y < -16) return b.drop(f); return b.move(f, dt); } else { f.age -= dt; f.wait += dt; return b.move(f, dt); }
+    m.position.copy(p); f.c.copy(p); if (f.hp < f.max * .5 && f.k !== 'mis' && Math.random() < dt * 14) B.puff(f.k === 'big' ? m.localToWorld(V(9, .4, 0)) : p, { c: [.13, .125, .12], s: .8, to: 3.8, life: 1.6, v: V(0, .6, 0), a: .6, drag: .5 }); m.lod(far > 95);
+  }
+  /** What was hit falls away behind and below. */
+  leave(f, dt) { const p = f.m.position; p.z -= Math.min(34, 4 + f.t * 11) * dt; return p.z < -330 || f.t > 9; }
 }
