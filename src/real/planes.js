@@ -1,4 +1,4 @@
-// Our own transport plane (the open hold and the two tail booms), a heavy bomber and a missile. Everything flies towards +z; for the hold y = 0 is the floor.
+// Our own transport plane (the open hold at its tail), a heavy bomber and a missile. Everything flies towards +z; for the hold y = 0 is the floor.
 import { Kit, sm, flow, oval, wing } from './kit.js'; import * as THREE from 'three';
 const DARK = '#1a1d1e', C = (c) => new THREE.Color(c), rnd = (v) => { const x = Math.sin(v.x * 12.9 + v.y * 7.1 + v.z * 78.2) * 43758.5; return x - Math.floor(x); }, chip = C('#a9aca4');
 const paint = (dark = 0) => (v, n, c) => { c.lerp(chip, sm(.86, 1, rnd(v)) * .35); c.multiplyScalar((.74 + .26 * sm(-.9, .5, n.y)) * (.93 + .09 * rnd(v)) * (1 - dark * sm(-1.9, 2.5, v.z))); };
@@ -14,10 +14,9 @@ export function hold() {
   // seats of canvas along the walls, the cable under the roof, the lamp, a bottle, boxes with switches
   for (const e of [-1, 1]) { k.tube([[e * 1.8, .5, -.5], [e * 1.8, .5, 3.6]], .025, '#8d9493', { seg: 2, n: 6 }).b(.52, .035, 4, '#7c3328', [e * 2.07, .5, 1.6], [0, 0, 0], { b: .015 }).b(.04, .62, 4, '#7c3328', [e * 2.36, .98, 1.6], [0, 0, 0], { b: .015 }); for (const z of [-.4, .8, 2]) k.c(.018, .018, .5, '#8d9493', [e * 1.82, .25, z], [0, 0, 0], { n: 6 }).b(.03, .66, .05, '#c2b48c', [e * 2.33, 1, z + .3], [0, 0, 0], { b: 0 }); k.tube([[e * 1.05, 2.98, -1.95], [e * 1.05, 2.9, 0], [e * 1.05, 2.98, 3]], .012, DARK, { seg: 10, n: 4 }); }
   k.c(.09, .09, .46, '#a5382a', [2.3, 1.15, -1.1], [0, 0, 0], { n: 14 }).ball(.09, '#a5382a', [2.3, 1.38, -1.1]).c(.03, .03, .12, DARK, [2.3, 1.5, -1.1]).b(.12, .42, .3, D, [-2.38, 1.7, -1.2]).b(.05, .1, .08, '#c23a2a', [-2.3, 1.78, -1.2]).b(.05, .1, .08, '#5fa04a', [-2.3, 1.6, -1.2]); k.b(.28, .1, .16, D, [0, 3.05, -1.7]);
-  // the two booms, the fins and the tailplane between them
-  const X = 7.2; for (const e of [-1, 1]) { o.skin(flow([[7, 3.0, .95, 1.05], [0, 3.05, .8, .85], [-7, 3.2, .52, .56], [-13, 3.4, .3, .34], [-16, 3.5, .1, .14]], 24, 20, 2).map((r) => r.map(([x, y, z]) => [x + e * X, y, z])).reverse(), O); for (const z of [-3, -7.5, -10.5]) o.ring(.86 - .055 * (-z), .012, D, [e * X, 3.1 + -z * .025, z], [0, 0, 0], { n: 26, m: 4 });
-    o.skin(wing([[1.9, 1.3, -12.9, .12], [2.6, 2.5, -11.9, .26], [4.4, 2.4, -12.2, .26], [6.1, 1.7, -12.9, .2], [6.5, .9, -13.4, .1]], true).map((r) => r.map(([x, y, z]) => [x + e * X, y, z])), O); o.b(.05, 3.0, .03, DARK, [e * (X - .1), 4.2, -13.55], [0, 0, 0], { b: 0 }).b(.3, .5, 1.6, '#b7862e', [e * X, 5.7, -13.1], [0, 0, 0], { b: .1 }); }
-  o.skin(wing([[-X, 1.9, -12.9, .24], [0, 2.0, -12.85, .26], [X, 1.9, -12.9, .24]]).map((r) => r.map(([x, y, z]) => [x, y + 5.0, z])), O); o.b(13.6, .02, .04, DARK, [0, 5.12, -14.1], [0, 0, 0], { b: 0 }); for (const x of [-4.5, 0, 4.5]) o.b(.02, .24, .7, DARK, [x, 5.0, -14.4], [0, 0, 0], { b: 0 });
+  // The gun is at the very end of the plane. The tailplane and the fins are at our sides, so nothing of ours stands in front of what comes from behind.
+  const F = 8.6, T = [[1.9, 2.5, -.3, .3], [5.2, 2.2, -.5, .24], [F, 1.9, -.7, .18]]; for (const e of [-1, 1]) { o.skin(wing((e > 0 ? T : [...T].reverse()).map(([x, c, z, t]) => [x * e, c, z, t])).map((r) => r.map(([x, y, z]) => [x, y + .9, z])), O);
+    o.skin(wing([[-.9, 1.5, -.8, .1], [.2, 2.6, -.5, .24], [2.2, 2.4, -.7, .24], [3.6, 1.6, -1.1, .18], [4, .9, -1.5, .1]], true).map((r) => r.map(([x, y, z]) => [x + e * F, y, z])), O); }
   return { body: k.build(), deck: d.build(), out: o.build() };
 }
 export function bomber() {
