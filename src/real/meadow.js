@@ -1,6 +1,6 @@
 import * as THREE from 'three'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { sectors, plants } from './sector.js';
-import { rng } from '../vox.js'; import { Kit, sm, cl } from './kit.js'; import { real, SKY, U as FU, SPAN } from './film.js'; import { tex } from './stock.js'; import { swimmer, disc, dress } from './small.js';
+import { rng } from '../vox.js'; import { Kit, sm, cl } from './kit.js'; import { real, SKYALL, U as FU } from './film.js'; import { tex } from './stock.js'; import { swimmer, disc, dress } from './small.js';
 
 // The lake of the ducks and the autumn field of the clay plates. The light and the photographed skies are the ones of the beach.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (c) => new THREE.Color(c), TAU = Math.PI * 2;
@@ -21,9 +21,6 @@ const TREES = { ducks: [[-10.5, -12.5, 1.35], [15.5, -10, 1.25], [-27, -20, 1.5]
 const AROUND = [[-17, -1, 1.3], [16, 1, 1.3], [-14, 14, 1.4], [14.5, 17, 1.5], [0, 23, 1.6], [-27, 9, 1.6], [30, 15, 1.7], [-8, 32, 1.8], [12, 36, 1.8]];
 export const TRAP = [[-4.1, -6.2], [4.1, -6.2]];
 
-// the photograph covers what is in front. Behind, the half without the sun is folded back, so there is never a second sun
-export const SKYALL = SKY + `uniform float uSide; vec3 part(float a,float y,float l){ vec3 q=vec3(sin(a),0.,-cos(a)); float c=sqrt(max(0.,1.-y*y)); return sky(vec3(q.x*c,y,q.z*c),l); }
-vec3 skyAll(vec3 d,float l){ float a=atan(d.x,-d.z), E=${(SPAN / 2 / 57.2958 - .02).toFixed(4)}; if(abs(a)<E) return sky(d,l); float s=a*uSide>0.?1.:-1., b=s>0.?abs(a)-E:6.28318-E-abs(a), W=6.28318-2.*E, t=b<W*.5?b:W-b; vec3 c=part(uSide*(E-t),d.y,l); float k=smoothstep(W-.36,W,b); return k>0.?mix(c,part(-uSide*(E-(W-b)),d.y,l),k):c; }\n`;
 const GUST = 'vec3 gust(vec3 p){ float g=sin(p.x*.35+p.z*.2-uT*1.7)*.5+sin(p.x*.13-p.z*.17-uT*.9)*.5; return vec3(1.,0.,.35)*(g*.6+.42+sin(uT*5.+p.x*3.+p.z*2.)*.12); }\n';
 /** Bends whatever grows in the wind: more towards the tip. up: how far, from: height where it starts. */
 const windy = (up, flat = false) => (h) => {

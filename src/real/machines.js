@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, blend, oval, flow, wing, cl, sm } from './kit.js'; import { pose } from './people.js';
-import { stock, shape } from './stock.js'; import { torpedoBoat, submarine, torpedo } from './vessels.js'; import { bomber, missile, drum } from './planes.js';
+import { stock, shape } from './stock.js'; import { torpedoBoat, submarine, torpedo } from './vessels.js'; import { bomber, missile, drum } from './planes.js'; import { aero, ball, dress, sled, snowy } from './sleds.js'; import { way } from './road.js';
 
 // Real shapes at real size, all built here. Everything looks towards +z and stands on y = 0.
 const DUST = '#b9a47c', DARK = '#1f211e', RUB = '#1b1b1a', GLASS = '#22343c', STEEL = '#4a4f50';
@@ -91,11 +91,11 @@ const round = () => { const k = new Kit(3); k.lathe([[0, .62], [.07, .5], [.15, 
 const made = {}; const get = (n, f) => (made[n] ||= f()), both = (n, f) => { Kit.low = true; const lo = get(n + '~', f); Kit.low = false; const hi = get(n, f); return hi.isBufferGeometry ? { it: [hi, lo] } : Object.fromEntries(Object.keys(hi).map((k) => [k, [hi[k], lo[k]]])); };
 /** M holds the shared materials: paint, burnt, cloth. */
 export function machine(k, M) {
-  if (stock.ok && STOCK[k]) return STOCK[k](M);
+  if (stock.ok && STOCK[k]) { const g = STOCK[k](M); return way.snow && WINTER.includes(k) ? dress(g, M) : g; }
   const g = new THREE.Group(), add = (geo, x = 0, y = 0, z = 0, mat = M.paint) => { const m = new THREE.Mesh(geo[0], mat); m.position.set(x, y, z); m.pair = geo; g.add(m); return m; };
   /** Far away a simpler shape is enough. */
   g.lod = (far) => { if (g.isFar !== far) { g.isFar = far; for (const m of g.children) m.geometry = m.pair[far ? 1 : 0]; } };
-  if (['pt', 'sub', 'torp', 'big', 'mis', 'drum'].includes(k)) return g; /* the ship and the plane are only used with the real models */
+  if (['pt', 'sub', 'torp', 'big', 'mis', 'drum', 'sled', 'aero', 'ball'].includes(k)) return g; /* the ship and the plane are only used with the real models */
   if (k === 'boat') { const q = both(k, boat); add(q.body); g.ramp = add(q.ramp, 0, .3, 4.32); g.ramp.rotation.x = -.06; } else if (k === 'tank') { const q = both(k, tank); add(q.body); g.top = add(q.top, 0, 1.43, .1); } else if (k === 'ship') { const q = both(k, ship); add(q.body); g.guns = [add(q.gun, 0, 4.05, 15.5), add(q.gun, 0, 3.4, -18)]; }
   else if (k === 'crate') { const q = both(k, crate); add(q.body); g.chute = add(q.chute, 0, 0, 0, M.cloth); } else add(both(k, { jeep, plane, heli, shell: round }[k]).it); return g;
 }
@@ -108,7 +108,9 @@ function group(M) {
 const hulls = (f) => (M) => { const g = group(M), q = both(f.name, f); for (const n in q) { const m = new THREE.Mesh(q[n][0], n === 'deck' ? M.planks : M.hull); m.pair = q[n]; m.burnt = n === 'deck' ? M.planksBurnt : M.hullBurnt; m.castShadow = m.receiveShadow = true; g.add(m); } return g; };
 const DISC = new THREE.CircleGeometry(1.75, 28), BLADE = new THREE.BoxGeometry(.17, 1.7, .04).translate(0, .87, 0), AIRSCREW = new THREE.MeshBasicMaterial({ color: '#22272a', transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false });
 const STOCK = {
-  mis: hulls(missile), drum: hulls(drum),
+  mis: hulls(missile), drum: hulls(drum), sled: hulls(sled),
+  aero: (M) => { const g = hulls(aero)(M), s = new THREE.Mesh(DISC, AIRSCREW); s.burnt = AIRSCREW; s.scale.setScalar(.62); s.position.set(0, 1.62, -2.92); for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(BLADE, M.iron); b.burnt = M.burnt; b.rotation.z = j * 2.094; s.add(b); } s.onBeforeRender = () => { s.rotation.z = performance.now() * .037; }; g.add(s); return g; },
+  ball: (M) => { const g = group(M), q = both('ball', ball), m = new THREE.Mesh(q.body[0], snowy(M)); m.pair = q.body; m.burnt = m.material; m.castShadow = m.receiveShadow = true; g.add(m); return g; },
   /** The bomber: one wing is a part of its own (g.wing), so that it can break off. */
   big: (M) => { const g = group(M), q = both('bomber', () => { const { body, wing } = bomber(); return { body, wing }; }), part = (n) => { const m = new THREE.Mesh(q[n][0], M.hull); m.pair = q[n]; m.burnt = M.hullBurnt; m.castShadow = m.receiveShadow = true; g.add(m); return m; }; part('body'); g.wing = part('wing'); for (const [x, y] of [[4.6, .05], [9, .4], [-4.6, .05], [-9, .4]]) { const s = new THREE.Mesh(DISC, AIRSCREW); s.burnt = AIRSCREW; s.position.set(x, y, 5.4); for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(BLADE, M.iron); b.burnt = M.burnt; b.rotation.z = j * 2.094; s.add(b); } s.onBeforeRender = () => { s.rotation.z = performance.now() * .031 + x; }; (x < 0 ? g.wing : g).add(s); } return g; },
   pt: hulls(torpedoBoat), sub: hulls(submarine), torp: hulls(torpedo),
@@ -122,7 +124,7 @@ const STOCK = {
   crate: (M) => { const g = group(M), b = g.put('woodbox'); b.scale.setScalar(1.55); b.position.y = -.29; g.chute = g.put('chute'); g.chute.position.y = 3.72; g.chute.castShadow = false; return g; },
 }, POST = new THREE.CylinderGeometry(.03, .045, .62, 8);
 
-export const KINDS = ['boat', 'jeep', 'tank', 'plane', 'heli', 'ship', 'crate', 'shell', 'pt', 'sub', 'torp', 'big', 'mis', 'drum'];
+export const KINDS = ['boat', 'jeep', 'tank', 'plane', 'heli', 'ship', 'crate', 'shell', 'pt', 'sub', 'torp', 'big', 'mis', 'drum', 'sled', 'aero', 'ball'], WINTER = ['tank', 'plane', 'heli', 'jeep'];
 
 /** The twin gun on its post, seen from half a metre: the origin is the pivot, -z is forward. */
 export function makeTurret(M, second = false) {

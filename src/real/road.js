@@ -7,13 +7,13 @@ import { real, U } from './film.js'; import { tex, shape } from './stock.js'; im
 const HEAD = typeof navigator !== 'undefined' && /Quest|Oculus/i.test(navigator.userAgent), RICH = !handheld && !HEAD, LEN = 60, PER = 180, N = 9, W = Math.PI * 2 / PER, cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mod = (a, n) => ((a % n) + n) % n;
 /** How far behind the truck the harbour gate is left when the ride ends. */
 export const LOW = -.95;
-export const way = { on: false, ship: false, air: false, run: 0 };
+export const way = { on: false, ship: false, air: false, snow: false, run: 0 };
 const F1 = [9, 88], F2 = [2.5, 39];
 /** Where the middle of the road is, z metres from the truck. At the truck it always points straight. */
 export const bend = (z) => { let x = 0; for (const [a, l] of [F1, F2]) { const p = way.run / l; x += a * (Math.sin(p + z / l) - Math.sin(p) - z / l * Math.cos(p)); } return x; };
 export const slope = (z) => (bend(z + .5) - bend(z - .5));
 const BEND = `uniform vec2 uBend; float bend(float z){ return 9.*(sin(uBend.x+z/88.)-sin(uBend.x)-z/88.*cos(uBend.x))+2.5*(sin(uBend.y+z/39.)-sin(uBend.y)-z/39.*cos(uBend.y)); }\n`;
-const bent = (h) => {
+export const bent = (h) => {
   h.uniforms.uBend = U.uBend; h.vertexShader = BEND + h.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition=vec4(transformed,1.);
     #ifdef USE_INSTANCING
     mvPosition=instanceMatrix*mvPosition;
@@ -69,8 +69,8 @@ export class Road {
   }
   canvas(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
   /** A palm that is far away is only a picture of itself. */
-  picture(geo) {
-    const r = this.place.renderer, b = geo.boundingBox, w = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z), s = new THREE.Scene(), c = new THREE.OrthographicCamera(-w, w, b.max.y, b.min.y, .1, 40), T = new THREE.WebGLRenderTarget(256, 384, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace }); s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex('palm_d'), vertexColors: true, alphaTest: .4, side: THREE.DoubleSide }))); c.position.z = 20; const col = new THREE.Color(), al = r.getClearAlpha(), xr = r.xr.enabled, sh = r.shadowMap.needsUpdate; r.getClearColor(col); r.xr.enabled = false; r.setClearColor('#4d5a2c', 0); const was = r.getRenderTarget(); r.setRenderTarget(T); r.clear(); r.render(s, c); r.setRenderTarget(was); r.setClearColor(col, al); r.xr.enabled = xr; r.shadowMap.needsUpdate = sh; return T.texture;
+  picture(geo, map = tex('palm_d'), back = '#4d5a2c') {
+    const r = this.place.renderer, b = geo.boundingBox, w = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z), s = new THREE.Scene(), c = new THREE.OrthographicCamera(-w, w, b.max.y, b.min.y, .1, 40), T = new THREE.WebGLRenderTarget(256, 384, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace }); s.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, vertexColors: true, alphaTest: .4, side: THREE.DoubleSide }))); c.position.z = 20; const col = new THREE.Color(), al = r.getClearAlpha(), xr = r.xr.enabled, sh = r.shadowMap.needsUpdate; r.getClearColor(col); r.xr.enabled = false; r.setClearColor(back, 0); const was = r.getRenderTarget(); r.setRenderTarget(T); r.clear(); r.render(s, c); r.setRenderTarget(was); r.setClearColor(col, al); r.xr.enabled = xr; r.shadowMap.needsUpdate = sh; return T.texture;
   }
   water() {
     const P = [], I = [], Z = [], nz = 110, nx = 34; for (let i = 0; i <= nz; i++) { const t = i / nz; Z.push(70 - 100 * t - 420 * t ** 2.2); } for (const z of Z) for (let j = 0; j <= nx; j++) P.push(z, 0, -33 - 420 * (j / nx) ** 2.1); for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const a = i * (nx + 1) + j; I.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = new THREE.Mesh(g, this.place.water.material.clone()); m.material.uniforms = this.place.U; m.material.side = THREE.DoubleSide; m.frustumCulled = false; m.renderOrder = 1; m.rotation.y = -Math.PI / 2; m.position.x = -13; this.g.add(m); this.sea = m;
