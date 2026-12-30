@@ -1,17 +1,17 @@
 // The end of a ride that was lost. The plane dives in black smoke, the ship goes down with explosions, the pickup loses the road and turns over; then it goes dark, and from there one sees what is left of it burning.
 // The world stays level: what tilts is the vehicle with the player in it. main.js moves them by `q` and `p` just before every picture, and puts them back after it.
 import * as THREE from 'three';
-import { machine } from './real/machines.js'; import { SEA } from './real/place.js'; import { LOW, way } from './real/road.js'; import { U as FU } from './real/film.js';
+import { machine } from './real/machines.js'; import { H, SEA } from './real/place.js'; import { height } from './real/river.js'; import { LOW, way } from './real/road.js'; import { U as FU } from './real/film.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, BLACK = [.05, .047, .045], still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What is left: the model, where, how it lies (pitch, turn, roll), and how large everything around it is. */
-const GONE = new THREE.MeshBasicMaterial({ visible: false }), REST = { air: ['big', [23.5, SEA + 1.5, -34], [.75, 2.5, .35], 2], ship: ['ship', [31, SEA - 1, -49], [-.3, 1.9, .3], 3], road: ['jeep', [7, LOW + 1.25, -11.5], [.05, .9, 2.6], 1], snow: ['sled', [5.6, LOW + 1.1, -9.5], [.1, .8, 2.5], 1] };
+const GONE = new THREE.MeshBasicMaterial({ visible: false }), REST = { air: ['big', [23.5, SEA + 1.5, -34], [.75, 2.5, .35], 2], ship: ['ship', [31, SEA - 1, -49], [-.3, 1.9, .3], 3], road: ['jeep', [7, LOW + 1.25, -11.5], [.05, .9, 2.6], 1], snow: ['sled', [5.6, LOW + 1.1, -9.5], [.1, .8, 2.5], 1], bell: ['heli', [6.6, 1.5, -11], [.12, 2.5, 1.15], 1.3] };
 
 export class Wreck {
   /** soft: in a headset the body feels every turn that the eyes see, so there it leans only a little and gets dark sooner. */
   constructor(beach, kind) {
     this.b = beach; this.kind = kind; this.soft = beach.g.vr || still(); this.k = this.soft ? .3 : 1; this.t = 0; this.q = new THREE.Quaternion(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.p = V(); this.black = 0; this.after = false; this.fire = 0; this.s = Math.random() < .5 ? -1 : 1; this.v = beach.ride?.v || 0;
-    this.long = { air: this.soft ? 4 : 5, ship: this.soft ? 5.2 : 6.4, road: this.soft ? 2.5 : 3.5, snow: this.soft ? 2.6 : 3.8 }[kind]; this.bangs = { air: [0, .4, 1.1, 2.1, 3.1, 4], ship: [0, .5, 1.1, 1.8, 2.7, 3.6, 4.6], road: [0, .5], snow: [0, .6] }[kind].filter((t) => t < this.long - .3); if (kind === 'ship') this.water();
+    this.long = { air: this.soft ? 4 : 5, ship: this.soft ? 5.2 : 6.4, road: this.soft ? 2.5 : 3.5, snow: this.soft ? 2.6 : 3.8, bell: this.soft ? 3.6 : 4.4 }[kind]; this.bangs = { air: [0, .4, 1.1, 2.1, 3.1, 4], ship: [0, .5, 1.1, 1.8, 2.7, 3.6, 4.6], road: [0, .5], snow: [0, .6], bell: [0, .7, 1.9, 3] }[kind].filter((t) => t < this.long - .3); if (kind === 'ship') this.water();
   }
   /** Under the surface: blue-green water around the eyes, deeper blue further off. The sea itself hides it from above. */
   water() {
@@ -27,7 +27,7 @@ export class Wreck {
     try { if (this.after) this.burn(dt); else { this[kind === 'snow' ? 'road' : kind](dt, this.t, far); if (this.t >= this.long) this.rest(); } } finally { if (net) net.deep--; }
     const T = this.t - this.long; this.black = this.after ? 1 - sm(.35, 1.2, T) : sm(this.soft || kind === 'ship' ? -.9 : -.4, -.06, T);
   }
-  run(dt, v, far) { this.v = v; if (this.b.ride) this.b.ride.v = v; if (!far) way.run += v * dt; this.b.blast.drift = v; }
+  run(dt, v, far) { this.v = v; if (this.b.ride) this.b.ride.v = v; if (!far) way.run += v * dt; if (way.bell) this.b.blast.side = v; else this.b.blast.drift = v; }
 
   /** The nose goes down and the tail goes up; it rolls over, and the sea comes. */
   air(dt, t, far) {
@@ -50,10 +50,18 @@ export class Wreck {
     if (t > this.bangs[0]) { this.bangs.shift(); this.bang(V(rnd(1.5, 3), LOW + .4, -4), 1.1, 'sand'); } for (const at of [.02, .45, .8]) if (u > at && (this.hits || 0) < at) { this.hits = at; b.g.sound.clang(V(0, 0, -2)); b.g.sound.thud(V(0, 0, -2)); b.place.shake(1); }
   }
 
+  /** The tail is gone: it turns round and round, and comes down on the bank of the river. */
+  bell(dt, t, far) {
+    const { b, k, s } = this, B = b.blast, L = this.long, u = t / L, was = way.alt, S = b.g.world.bell; this.high ??= way.alt; if (!far) this.run(dt, this.v * Math.exp(-dt * .55), far); else B.side = this.v; const low = height(way.run, 0) + 1.25; way.alt = this.high + (low - this.high) * u ** 1.7; B.rise = was - way.alt; S.move(dt, b.ride.left, b.ride.long, u * .8);
+    this.e.set(k * .16 * Math.sin(t * 2.1) * sm(0, .6, t), k * s * 7.4 * u ** 1.9 * sm(0, .5, t), k * (.2 * Math.sin(t * 2.7) * sm(0, .5, t) + .22 * s * sm(L * .6, L, t))); this.q.setFromEuler(this.e);
+    if ((this.fire -= dt) < 0) { this.fire = .04; const p = this.at(rnd(-3.2, -2.4), rnd(1.5, 2.6), rnd(-2, -1)); B.puff(p, { c: BLACK, s: rnd(.7, 1.2), to: rnd(4, 7), life: rnd(1.4, 2.2), v: V(rnd(-1, 1), rnd(1, 3), rnd(-3, -1)), a: .8, drag: .3 }); if (Math.random() < .5) B.flame(p, .9); if (Math.random() < .3) B.spark(this.at(rnd(-1.6, 1.6), 2.5, -1.7), 1, .5); }
+    if (t > this.bangs[0]) { this.bangs.shift(); this.bang(this.at(-4.5, 1.5, -5), .9, 'air'); if (!this.cry) { this.cry = true; b.g.sound.whistle(V(0, 3, -6), L); b.g.sound.alert(true); } } b.g.sound.wind(.3 + u * .4);
+  }
+
   /** It is over. The player looks from outside at what is left. It lies to the right, where the sign with the score does not hide it. */
   rest() {
     const { b, kind } = this, W = b.g.world, B = b.blast, G = this.left = new THREE.Group(), M = b.M; this.after = true; this.fire = 0; this.q.identity(); this.p.set(0, 0, 0); for (const q of B.P) q.life = 0; B.films?.clear(); B.drift = 0; this.run(0, 0, true); b.g.sound.wind(.1);
-    const [model, at, turn, size] = REST[kind], m = this.hulk = machine(model, M); this.size = size; m.position.set(...at); m.rotation.set(...turn, 'YXZ'); const land = kind === 'road' || kind === 'snow'; this.o = V(at[0], land ? LOW + .5 : SEA + .6, at[2]);
+    const [model, at, turn, size] = REST[kind], m = this.hulk = machine(model, M); this.size = size; m.position.set(...at); m.rotation.set(...turn, 'YXZ'); const bell = kind === 'bell', land = kind === 'road' || kind === 'snow' || bell; if (bell) { /* the eyes are where somebody stands on the ground */ W.bell.bare = true; way.alt = height(way.run, 0) + .15; W.bell.move(0, 1e4); m.position.y += H(at[0], at[2]); } this.o = V(at[0], bell ? m.position.y - .3 : land ? LOW + .5 : SEA + .6, at[2]);
     for (const x of m.crew || []) x.visible = false; if (m.wing) m.wing.visible = false;
     m.traverse((x) => { if (!x.isMesh) return; const old = x.material; x.onBeforeRender = () => {}; if (old.transparent) { x.material = GONE; return; } /* a propeller that stands still */ x.material = !M.scorched ? M.burnt : old === M.hull ? M.scorched('hull') : old === M.planks ? M.scorched('planks') : old === M.iron ? old : M.scorched(model); }); G.add(m);
     if (land) W.here.bed.visible = false; else { if (kind === 'air') { W.sky.g.visible = false; W.ocean.make(); W.ocean.g.visible = true; FU.uGnd.value = -2.75; W.ocean.move(0); } else this.sea.visible = false; W.ocean.deck.visible = false; this.oil = Array.from({ length: 7 }, () => V(this.o.x + rnd(-5, 4) * size, SEA + .2, this.o.z + rnd(-1, 4) * size)); }
@@ -67,5 +75,5 @@ export class Wreck {
     B.glow(V(o.x, o.y + .5 * s, o.z + s), 3 * s, [1.5, .6, .18], .4);
   }
   /** Everything back in its place, for the next game. */
-  clear() { const W = this.b.g.world; this.left?.removeFromParent(); this.sea?.removeFromParent(); this.sea?.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });  if (W.sky) W.sky.fall = 0; for (const x of [W.ocean?.deck, W.road?.bed, W.snow?.bed]) if (x) { x.visible = true; x.position.set(0, 0, 0); x.rotation.set(0, 0, 0); } this.b.g.sound.wind(0); }
+  clear() { const W = this.b.g.world; this.left?.removeFromParent(); this.sea?.removeFromParent(); this.sea?.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });  if (W.sky) W.sky.fall = 0; for (const x of [W.ocean?.deck, W.road?.bed, W.snow?.bed, W.bell?.bed]) if (x) { x.visible = true; x.position.set(0, 0, 0); x.rotation.set(0, 0, 0); } this.b.g.sound.wind(0); }
 }

@@ -4,13 +4,15 @@ import { Kit, cl, sm, blend } from './kit.js';
 import { sheets } from './sheets.js'; import { sectors } from './sector.js'; import { handheld } from '../stats.js';
 import { rng } from '../vox.js';
 import { stock, tex, shape, skin, skyAround } from './stock.js';
-import { U as FU, SKY, SKYALL, real, turning as turnShade } from './film.js'; import { way, roadH, roadSea } from './road.js'; import { snowH } from './snow.js';
+import { U as FU, SKY, SKYALL, real, turning as turnShade } from './film.js'; import { way, roadH, roadSea } from './road.js'; import { snowH } from './snow.js'; import { bellH, bellSea } from './river.js';
 
-export const SHORE = 38, SEA = -2.6, SLOTS = [-27, -18, -9, 0, 9, 18, 27];
+/** The water. Under the helicopter it is as far down as the helicopter is high. */
+export let SEA = -2.6; export const setSea = (y = -2.6) => { SEA = y; };
+export const SHORE = 38, SLOTS = [-27, -18, -9, 0, 9, 18, 27];
 const PITS = [[-7, -17, 1.9], [11.5, -23, 2.4], [-20, -27, 2.2], [3.5, -30, 1.7], [22, -16, 2], [-13, -33, 1.8], [30, -30, 2.3], [-33, -24, 2.1]];
 const bay = (x) => Math.sin(x * .045) * 1.5 + Math.sin(x * .11 + 1) * .6;
 /** Height of the ground, on the beach or along the coast road. */
-export const H = (x, z) => (way.air ? -300 : way.ship ? SEA : way.snow ? snowH(x, z) : way.on ? roadH(x, z) : sandH(x, z)), isSea = (x, z) => (way.air || way.snow ? false : way.ship ? true : way.on ? roadSea(x, z) : -z > SHORE + 1);
+export const H = (x, z) => (way.air ? -300 : way.bell ? bellH(x, z) : way.ship ? SEA : way.snow ? snowH(x, z) : way.on ? roadH(x, z) : sandH(x, z)), isSea = (x, z) => (way.bell ? bellSea(x, z) : way.air || way.snow ? false : way.ship ? true : way.on ? roadSea(x, z) : -z > SHORE + 1);
 const sandH = (x, z) => { const q = -z + bay(x) * sm(12, 34, -z), s = cl((q - 8) / (SHORE - 8)); let h = -.25 - s * 2.2 + (Math.sin(x * .21 + z * .3) * .13 + Math.sin(x * .53 - z * .41) * .06) * Math.sin(s * Math.PI) - Math.max(0, q - SHORE) * .1; for (const [a, b, r] of PITS) { const d = Math.hypot(x - a, z - b) / r; if (d < 1.6) h += d < 1 ? -.34 * (1 - d * d) + .1 * d : .1 * sm(1.6, 1, d); } return h; };
 
 const c3 = (h) => new THREE.Color(h), dir = (az, el) => { const a = az / 57.3, e = el / 57.3; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
@@ -132,7 +134,7 @@ export class Place {
   shade(size, live) {
     if (!this.stock) return; const k = this.key, on = size > 0, c = k.shadow.camera;
     // Without a light that throws shadows every material needs another program, and building them in the middle of a game stops it for a moment. So there the shadows only become empty and are not drawn again; the next visit starts without them.
-    if (live && !on && k.castShadow) { if (!this.void) { this.void = c.far; c.far = c.near + .01; c.updateProjectionMatrix(); this.once = true; } return; } if (this.void) { c.far = this.void; this.void = 0; c.updateProjectionMatrix(); } this.slack = size > 1024 ? 2 : 3; this.road?.cast(size > 1024); this.snow?.cast(size > 1024); if (on && k.shadow.mapSize.x !== size) { k.shadow.mapSize.set(size, size); k.shadow.map?.dispose(); k.shadow.map = null; this.renderer.shadowMap.needsUpdate = true; } if (k.castShadow === on) return; k.castShadow = on; for (const m of [...this.lit, this.beach.material, ...(this.land?.mats || [])]) m.needsUpdate = true; }
+    if (live && !on && k.castShadow) { if (!this.void) { this.void = c.far; c.far = c.near + .01; c.updateProjectionMatrix(); this.once = true; } return; } if (this.void) { c.far = this.void; this.void = 0; c.updateProjectionMatrix(); } this.slack = size > 1024 ? 2 : 3; this.road?.cast(size > 1024); this.snow?.cast(size > 1024); this.bell?.cast(size > 1024); if (on && k.shadow.mapSize.x !== size) { k.shadow.mapSize.set(size, size); k.shadow.map?.dispose(); k.shadow.map = null; this.renderer.shadowMap.needsUpdate = true; } if (k.castShadow === on) return; k.castShadow = on; for (const m of [...this.lit, this.beach.material, ...(this.land?.mats || [])]) m.needsUpdate = true; }
   /** Steel crosses, palms and stones on the sand. */
   props(R) {
     const o = new THREE.Object3D(), many = (name, far, mat, list, shade = true) => { const m = new THREE.InstancedMesh(shape(name, 'body', far), mat, list.length); list.forEach(([x, z, s, yaw, dy = 0, tilt = 0], i) => { o.position.set(x, H(x, z) + dy, z); o.rotation.set(tilt, yaw, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = shade; m.receiveShadow = true; const L = sectors(m, 12); this.g.add(...L); return L; }, M = this.M;
