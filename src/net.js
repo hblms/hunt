@@ -98,7 +98,7 @@ export class Net {
     if (m[0] === 'again') { if (this.host && g.state === 'over') g.start('beach'); return; }
     if (m[0] === 'choose') { if (this.host && !g.halt) g.choose(m[1] | 0); return; }
     if (this.host) { if (!b.on) return; if (m[0] === 'hit') { const f = foe(m[1]); if (f) b.damage(f, 1, w); } else if (m[0] === 'burst') b.boom(dec(m[1]), foe(m[2]) || null, w); return; }
-    if (m[0] === 'wave') { b.blast.clear(); g.world.hour(+m[1] || 1); b.banner(+m[1] || 1); } else if (m[0] === 'say') { const ops = m[1].filter((q) => ['text', 'rect'].includes(q[0])); g.say((p) => { for (const [n, ...a] of ops) p[n](...a); }); } else if (m[0] === 'hurt') { b.red = Math.max(b.red, +m[1] || 0); g.onHurt?.(Math.min(1, +m[1] || 0)); if (Array.isArray(m[2]) && m[2].every(Number.isFinite)) b.warn.hit(V(...m[2])); } else if (m[0] === 'pling') g.onHit?.();
+    if (m[0] === 'wave') { b.blast.clear(); g.world.hour(+m[1] || 1); b.banner(+m[1] || 1); } else if (m[0] === 'say') { const ops = m[1].filter((q) => ['text', 'rect'].includes(q[0])); g.say((p) => { for (const [n, ...a] of ops) p[n](...a); }); } else if (m[0] === 'hurt') { b.red = Math.max(b.red, +m[1] || 0); g.onHurt?.(Math.min(1, +m[1] || 0)); const f = b.foes.find((f) => f.id === m[2]); if (f) b.warn.hit(f); } else if (m[0] === 'pling') g.onHit?.();
   }
   /** Remembers what is drawn on the big sign, so that it can be drawn on the other side too. */
   sign(fn) { if (!this.host || this.g.lobby || this.g.mode !== 'beach') return; const L = [], p = new Proxy({}, { get: (_, n) => (...a) => { L.push([n, ...a]); return p; } }); fn(p); this.send('say', L); }
