@@ -104,7 +104,7 @@ export class Road {
   /** left: metres to the harbour. */
   move(dt, left = 1e4) {
     const r = way.run; U.uRun.value = r; U.uBend.value.set((r / F1[1]) % 6.283185307, (r / F2[1]) % 6.283185307); if (!this.made) return; const low = Math.floor((r - 420) / LEN);
-    this.parts.forEach((g, i) => { const k = low + mod(i - low, N), z = k * LEN - r; g.position.z = z; const x = bend(z + LEN / 2), near = z > (RICH ? -120 : -70), far = z < (RICH ? -200 : -130), thin = !RICH && z < -190; for (const m of g.children) if (m.boundingSphere) m.boundingSphere.center.x = m.mid + x; this.palms[i].visible = near; this.cards[i].visible = !near; this.grass[i].visible = !far; this.small[i].visible = this.spots[i].visible = !thin; });
+    this.parts.forEach((g, i) => { const k = low + mod(i - low, N), z = k * LEN - r; g.position.z = z; const x = bend(z + LEN / 2), weak = this.full < .5, near = z > (weak ? -62 : RICH ? -120 : -70), far = z < (weak ? -90 : RICH ? -200 : -130), thin = weak ? z < -100 : !RICH && z < -190; for (const m of g.children) if (m.boundingSphere) m.boundingSphere.center.x = m.mid + x; this.palms[i].visible = near; this.cards[i].visible = !near; this.grass[i].visible = !far; this.small[i].visible = this.spots[i].visible = !thin; });
     const z = left > 9e3 ? 1e3 : left; this.gate.visible = z < 60 && z > -300; if (this.gate.visible) { this.gate.position.set(bend(z), 0, z); this.gate.rotation.y = Math.atan(slope(z)); this.bar.rotation.z = -1.35 * (1 - sm(-5, -14, z)); }
     this.kick *= Math.exp(-dt * 6); this.bed.position.y = -Math.abs(Math.sin(r * 9)) * this.kick * .03;
   }

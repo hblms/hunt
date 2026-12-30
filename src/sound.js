@@ -84,6 +84,11 @@ export class Sound {
     const t = this.ctx.currentTime, e = this.ears; if (e && e.context === this.ctx) { e.frequency.cancelScheduledValues(t); e.frequency.setValueAtTime(650, t + .05); e.frequency.exponentialRampToValueAtTime(20000, t + 1.9); this.tone('sine', 4150, 4150, 2.2, .035, { a: .12 }); this.tone('sine', 6230, 6230, 1.6, .014, { a: .12 }); } }
   /** One wave falling on the shore. */
   wash(p) { this.once('wash', 2.2, { p, rate: .85 + Math.random() * .3 }); }
+  /** The wind around whoever stands on something that moves. k: how strong; deep: inside a cloud it is dull. */
+  wind(k, deep = 0) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime; let W = this.gale; if (!W) { if (k < .02) return; const g = c.createGain(), mk = (type, f, q, v, r) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = r; b.type = type; b.frequency.value = f; b.Q.value = q; a.gain.value = v; s.connect(b); b.connect(a); a.connect(g); s.start(t, Math.random() * .5); return { s, b, a }; }; g.gain.value = 0; g.connect(this.main); W = this.gale = { g, low: mk('lowpass', 240, .4, .5, .6), high: mk('bandpass', 900, .7, .16, .83), next: 0 }; }
+    if (t < W.next) return; W.next = t + .25; W.g.gain.setTargetAtTime(k * (.8 + Math.random() * .4), t, .35); W.high.b.frequency.setTargetAtTime((700 + Math.random() * 500) * (1 - .6 * deep), t, .5); if (k < .02 && (W.off = (W.off || 0) + 1) > 12) { for (const n of [W.low, W.high]) n.s.stop(); W.g.disconnect(); this.gale = null; } else if (k >= .02) W.off = 0;
+  }
   /** One running engine for every machine that is near, with the pitch changing as it passes. */
   engines(list) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, M = this.eng ||= new Map(); for (const [f, e] of M) if (!list.includes(f)) { e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, .12); for (const s of e.src) s.stop(t + .7); setTimeout(() => e.pan.disconnect(), 900); M.delete(f); }
