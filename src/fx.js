@@ -14,6 +14,8 @@ export class Fx {
     const fine = this.real || this.soft, x = this.pool[fine ? dir + 'R' : dir], m = x.shift(); x.push(m); const old = this.pop.findIndex((q) => q.m === m.mesh); if (old >= 0) this.pop.splice(old, 1); m.mesh.renderOrder = fine ? 9 : 0; m.mesh.material.depthTest = !fine; m.draw((q) => q.text(t, q.w / 2, 17, 25, col, { dir, outline: '#16161c' }));
     m.mesh.visible = true; m.mesh.position.copy(p); m.mesh.scale.setScalar(size); this.pop.push({ m: m.mesh, t: 0 });
   }
+  /** No words in the air: a sign has to be read. */
+  hush() { for (const q of this.pop) q.m.visible = false; this.pop = []; }
   update(dt, eye) {
     this.soft?.update(dt, eye); for (let i = 0; i < N; i++) { const q = this.P[i]; if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { this.m.setMatrixAt(i, this.zero); continue; } q.v.y -= q.g * dt; q.v.multiplyScalar(1 - dt * .9); q.p.addScaledVector(q.v, dt); if (q.p.y < this.floor) { q.p.y = this.floor; q.v.set(q.v.x * .4, 0, q.v.z * .4); } this.o.position.copy(q.p); this.o.rotation.set(q.r.x + q.life * 5, q.r.y + q.life * 3, q.r.z); this.o.scale.setScalar(q.s * Math.min(1, q.life / q.max * 2.5)); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); }
     this.m.instanceMatrix.needsUpdate = true;

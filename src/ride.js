@@ -11,7 +11,7 @@ const LULL = [2.4, 1.1, .7];
 const EVERY = [[7.4, 4.6], [5.6, 2.9], [5.2, 2.7]];
 
 export class Ride {
-  constructor(beach) { this.b = beach; this.long = LONG; this.top = SPEED; this.end0 = AFTER; this.close = 90; this.marks = [1000, 500]; this.left = LONG; this.v = 0; this.next = 2.5; this.n = 0; this.t = 0; this.crate = LONG * .68; this.crates = 0; this.end = 0; this.list = []; }
+  constructor(beach) { this.b = beach; this.long = LONG; this.top = SPEED; this.end0 = AFTER; this.close = 90; this.marks = [1000, 500]; this.left = LONG; this.v = 0; this.next = 2.5; this.n = 0; this.t = 0; this.crate = LONG * .68; this.crates = 0; this.end = 0; this.list = []; this.rests = [.7, .36]; this.lull = 0; }
   /** 0 at the bunker, 1 at the harbour. */
   get share() { return clamp(1 - this.left / this.long, 0, 1); }
   every() { const [a, z] = EVERY[this.b.level]; return a + (z - a) * this.share; }
@@ -21,10 +21,12 @@ export class Ride {
   }
   update(dt) {
     const b = this.b, g = b.g, run = way.run; this.t += dt; const stop = this.left < 0; this.v = this.air ? this.top : stop ? Math.max(0, this.top * Math.min(1, (this.left + this.end0 + 1) / 18)) : Math.min(this.top, this.v + dt * 5); if (stop && this.left <= -this.end0 && !this.air) this.v = 0; this.left -= this.v * dt; way.run = run + this.v * dt; this.roll(dt); b.time += dt;
-    const near = this.left < this.close; /* an empty road is boring: whoever clears it gets the next one sooner, and sometimes two */ if (!near && this.n && this.t > 6 && !b.foes.some((f) => !['shell', 'crate', 'drum', 'mis', 'torp'].includes(f.k) && !f.out)) { if (!this.bare) { this.bare = true; this.next = Math.min(this.next, LULL[b.level] * (this.ship ? 1.7 : 1)); this.twin = b.level > 0 && !this.ship && this.share > .2 && Math.random() < .3 + this.share * .4; } } else this.bare = false;
-    if (!near && (this.next -= dt) < 0) { const most = Math.round((3 + this.share * 3 + (b.level > 1 ? 1 : 0)) * (b.duo ? 1.5 : 1)); if (b.foes.filter((f) => !['shell', 'crate', 'drum'].includes(f.k)).length < most) { this.add(this.who()); this.n++; this.next = this.every() * rnd(.85, 1.15) / (b.duo ? 1.6 : 1); if (this.twin) { this.twin = false; this.next = Math.min(this.next, 1); } } else this.next = .7; }
-    if (this.left < this.long * .93 && !near && !this.ship && !this.air && (this.tip = (this.tip ?? 1) - dt) < 0) this.tip = this.shed() ? rnd(13, 18) : 1.5;
-    if (this.left < this.crate && !near) { this.crate -= this.long * .3; this.drop(); }
+    /* twice on the way the enemy falls back for a moment, and there is an upgrade to pick */
+    if (this.rests.length && this.left < this.long * this.rests[0]) { const at = this.long * this.rests.shift(); if (this.left > at - this.long * .05 && !this.lull) this.lull = .001; } if (this.lull) { this.lull += dt; const last = b.foes.filter((f) => !f.out || f.p.length() < 110); if (this.lull > 13 || !last.some((f) => ['shell', 'crate', 'mis', 'torp'].includes(f.k) || f.p.length() < 110)) return b.rest(); }
+    const near = this.left < this.close || this.lull > 4.5, calm = near || this.lull > 0; /* an empty road is boring: whoever clears it gets the next one sooner, and sometimes two */ if (!calm && this.n && this.t > 6 && !b.foes.some((f) => !['shell', 'crate', 'drum', 'mis', 'torp'].includes(f.k) && !f.out)) { if (!this.bare) { this.bare = true; this.next = Math.min(this.next, LULL[b.level] * (this.ship ? 1.7 : 1)); this.twin = b.level > 0 && !this.ship && this.share > .2 && Math.random() < .3 + this.share * .4; } } else this.bare = false;
+    if (!calm && (this.next -= dt) < 0) { const most = Math.round((3 + this.share * 3 + (b.level > 1 ? 1 : 0)) * (b.duo ? 1.5 : 1)); if (b.foes.filter((f) => !['shell', 'crate', 'drum'].includes(f.k)).length < most) { this.add(this.who()); this.n++; this.next = this.every() * rnd(.85, 1.15) / (b.duo ? 1.6 : 1); if (this.twin) { this.twin = false; this.next = Math.min(this.next, 1); } } else this.next = .7; }
+    if (this.left < this.long * .93 && !calm && !this.ship && !this.air && (this.tip = (this.tip ?? 1) - dt) < 0) this.tip = this.shed() ? rnd(13, 18) : 1.5;
+    if (this.left < this.crate && !calm) { this.crate -= this.long * .3; this.drop(); }
     if ((b.away = (b.away ?? 3) - dt) < 0) { b.away = rnd(5, 12); g.sound.far(V(rnd(-200, 200), 6, -340)); }
     for (const f of [...b.foes]) { this.move(f, dt, near); if (!b.on) return; }
     const m = Math.ceil(this.left / this.long * 150); if (m !== this.m) { this.m = m; b.dirty = true; } for (const at of this.marks) if (this.said !== at && this.left <= at && this.left > at - 90) { this.said = at; this.tell(V(0, 3.4, -9), `עוד ${at} מטר`, '#6fb8ff', .8); g.sound.radio(); }
@@ -36,6 +38,8 @@ export class Ride {
   tell(p, t, c, k, weak = false) { const n = performance.now(); if (weak && n - (this.spoke ?? -1e5) < 2600) return; this.spoke = n; this.b.g.fx.text(p, t, c, k, 'rtl'); }
   /** The world moves by. Also on the device that only watches. */
   roll(dt) { this.b.blast.drift = this.v; this.b.place.road.move(dt, this.left); }
+  /** On the way with nobody around: while an upgrade is picked. */
+  glide(dt) { if (this.end && !this.air) return; this.left -= this.v * dt; way.run += this.v * dt; this.roll(dt); }
   add(k) {
     const b = this.b, pace = b.pace; if (k === 'jeep') { const slot = this.seat(SLOTS), f = b.add('jeep', { slot, lane: slot[0], d: 0, now: 6, yaw: 0, wait: rnd(.6, 1.6) }); f.p.z = -165; this.put(f); } else if (k === 'plane') { const x = rnd(-45, 55), f = b.add('plane', { from: V(x, rnd(22, 28), -170), to: V(clamp(x * .25, -8, 8), 13, 0), v: 27 * pace }); f.p.copy(f.from); } else { const s = pick([-1, 1]); b.add('heli', { a: s * .75, want: s * rnd(.1, .5), d: 95, h: rnd(10, 13), wait: 2.5, va: 0 }).p.set(s * 60, 12, -70); }
   }
@@ -47,7 +51,7 @@ export class Ride {
   move(f, dt, near) {
     const b = this.b, g = b.g; if (f.k === 'drum') { f.age += dt; f.v = Math.min(8.5, f.v + dt * 7); f.p.z -= f.v * dt; f.vy -= 9.8 * dt; f.fall += f.vy * dt; if (f.fall < 0) { if (f.vy < -1.5) g.sound.clang(f.p); f.fall = 0; f.vy = f.vy < -1 ? -f.vy * .4 : 0; } f.p.x = bend(f.p.z) + f.lane; f.p.y = H(f.p.x, f.p.z) + .3 + f.fall; f.m.position.copy(f.p); f.m.rotation.set(f.age * -13, 0, 0); f.c.copy(f.p); if (Math.random() < dt * 9 && !f.fall) b.blast.puff(V(f.p.x, f.p.y - .2, f.p.z), { c: [.62, .5, .36], s: .3, to: 1.3, life: .7, a: .35 }); if (f.p.z < -75) b.drop(f); return; }
     if (f.k === 'jeep') {
-      f.age += dt; f.wait -= dt; const [side, gap] = f.slot, far = -f.p.z, want = near ? 190 : gap + Math.sin(f.age * .7 + f.s) * 2.5, v = clamp((far - want) * .55, near ? -9 : -4, (far > 85 ? 27 : 15) * b.pace) * Math.min(1, f.age); f.d = damp(f.d, v, 3, dt); f.p.z += f.d * dt; let to = side + Math.sin(f.age * .9 + f.s) * .8;
+      f.age += dt; f.wait -= dt; const [side, gap] = f.slot, far = -f.p.z, want = near ? 190 : gap + Math.sin(f.age * .7 + f.s) * 2.5, v = clamp((far - want) * .55, near ? this.lull ? -20 : -9 : -4, (far > 85 ? 27 : 15) * b.pace) * Math.min(1, f.age); f.d = damp(f.d, v, 3, dt); f.p.z += f.d * dt; let to = side + Math.sin(f.age * .9 + f.s) * .8;
       for (const q of b.falls) { const z = q.m.position.z - f.p.z, x = q.m.position.x - bend(q.m.position.z); if (q.wreck && z > -4 && z < 26 && Math.abs(x - to) < 2.6) to = x + (to >= x ? 1 : -1) * 2.9; } const old = f.lane; f.lane += clamp((clamp(to, -4, 4) - f.lane) * 1.8, -3, 3) * dt; this.put(f); const m = f.m, turn = dt ? (f.lane - old) / dt / SPEED : 0; f.yaw = damp(f.yaw, Math.atan(slope(f.p.z)) + turn * 1.3, 9, dt); f.p.y += Math.abs(Math.sin(f.age * 11 + f.s)) * .03; m.rotation.set(Math.sin(f.age * 8 + f.s) * .014 - (f.d > 6 ? .02 : 0), f.yaw, Math.sin(f.age * 6.3 + f.s) * .018 - turn * .3); f.now = 5;
       if (Math.random() < dt * 24) b.blast.puff(V(f.p.x + pick([-.7, .7]), f.p.y + .3, f.p.z - 1.7), { c: [.62, .5, .36], s: .7, to: rnd(3.2, 5), life: rnd(1, 1.6), v: V(rnd(-.6, .6), rnd(.4, 1), 6), a: .4, drag: 1.2 });
       if (!near && far < 62 && f.wait < 0) { f.wait = rnd(2, 3); f.n = 3; } if (f.n > 0 && (f.gap = (f.gap || 0) - dt) < 0) { f.gap = .13; f.n--; b.strafe(V(f.p.x, f.p.y + 1.95, f.p.z).addScaledVector(b.toMe(f.p), 1), .8, f); }
@@ -64,11 +68,11 @@ export class Ride {
 const S2 = [[-17, -36], [15, -40], [-30, -54], [28, -58], [0, -66], [-10, -80]], PT = [[10, 6.8], [8.8, 5.4], [7.6, 4.4]], TWO = [1, 2, 3], turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** The voyage to the island: fast boats, torpedoes that have to be shot before they reach the ship, and a submarine. */
 export class Voyage extends Ride {
-  constructor(beach) { super(beach); this.ship = true; this.long = this.left = 1350; this.top = 9.5; this.end0 = 40; this.crate = this.long * .66; this.subs = [.72, .3]; this.first = true; }
+  constructor(beach) { super(beach); this.ship = true; this.long = this.left = 1350; this.top = 9.5; this.end0 = 40; this.crate = this.long * .66; this.subs = [.72, .3]; this.rests = [.84, .5]; this.first = true; }
   who() { const k = this.share, b = this.b, has = (q) => b.foes.filter((f) => f.k === q).length; if (this.n < 2) return 'pt'; if (!this.list.length) this.list = k < .3 ? ['pt', 'low', 'pt'] : ['pt', 'heli', 'low', 'pt', 'plane', 'pt']; const q = this.list.shift(); return q === 'heli' && has('heli') ? 'plane' : q; }
   every() { const [a, z] = PT[this.b.level]; return a + (z - a) * this.share; }
   update(dt) {
-    if (this.subs.length && this.left < this.long * this.subs[0]) { this.subs.shift(); this.rise(); } if ((this.lap = (this.lap || 0) - dt) < 0) { this.lap = rnd(3.5, 6); this.b.g.sound.wash(V(rnd(-9, 9), -2.6, -7)); } super.update(dt);
+    if (!this.lull && this.subs.length && this.left < this.long * this.subs[0]) { this.subs.shift(); this.rise(); } if ((this.lap = (this.lap || 0) - dt) < 0) { this.lap = rnd(3.5, 6); this.b.g.sound.wash(V(rnd(-9, 9), -2.6, -7)); } super.update(dt);
   }
   roll(dt) { const b = this.b; b.blast.drift = this.v; b.g.world.ocean.move(dt, this.left, b.foes); for (const f of b.foes) if (f.k === 'torp') { /* where to look: the arrow stays over it until it is gone */ b.warn.hit(f); f.seen ??= (b.g.sound.alert(true), this.tell(V(clamp(f.p.x * .3, -4, 4), 3.1, -9), 'טורפדו במים!', '#ff5a43', .8, true), 1); } for (const q of b.boils) q.p.z -= this.v * dt; }
   add(k) {
@@ -86,7 +90,7 @@ export class Voyage extends Ride {
       m.position.copy(p); f.c.copy(p); if (f.hp < f.max * .5 && Math.random() < dt * 12) B.puff(p, { c: [.13, .125, .12], s: .8, to: 3.6, life: 1.5, v: V(0, .8, 0), a: .6, drag: .5 }); m.lod(far > 60); if (p.z > 14) b.drop(f); return;
     }
     if (f.k === 'pt') {
-      f.age += dt; f.wait -= dt; f.fish -= dt; const [sx, sz] = f.slot, tx = near ? sx * 6 : sx + Math.sin(f.age * .55 + f.s) * 9, tz = near ? -260 : sz + Math.sin(f.age * .37 + f.s * 2) * 6, k = 21 * b.pace, vx = clamp((tx - p.x) * .5, -9, 9), vz = clamp((tz - p.z) * .45, near ? -14 : -6, p.z < -95 ? k * 1.7 : k); f.v.x += clamp(vx - f.v.x, -7 * dt, 7 * dt); f.v.z += clamp(vz - f.v.z, -14 * dt, 14 * dt); p.x += f.v.x * dt; p.z += f.v.z * dt; p.y = SEA0 + wave(p.x, p.z) + .28;
+      f.age += dt; f.wait -= dt; f.fish -= dt; const [sx, sz] = f.slot, tx = near ? sx * 6 : sx + Math.sin(f.age * .55 + f.s) * 9, tz = near ? -260 : sz + Math.sin(f.age * .37 + f.s * 2) * 6, k = 21 * b.pace, vx = clamp((tx - p.x) * .5, -9, 9), vz = clamp((tz - p.z) * .45, near ? this.lull ? -24 : -14 : -6, p.z < -95 ? k * 1.7 : k); f.v.x += clamp(vx - f.v.x, -7 * dt, 7 * dt); f.v.z += clamp(vz - f.v.z, -14 * dt, 14 * dt); p.x += f.v.x * dt; p.z += f.v.z * dt; p.y = SEA0 + wave(p.x, p.z) + .28;
       const want = Math.atan2(f.v.x, Math.max(2.5, f.v.z + this.v)), old = f.yaw; f.yaw += clamp(turnTo(f.yaw, want) * 2.5, -1, 1) * dt; f.lean = damp(f.lean || 0, dt ? clamp((f.yaw - old) / dt * .35, -.24, .24) : 0, 4, dt); m.rotation.set(-.075 + Math.sin(f.age * 3.1 + f.s) * .028, f.yaw, Math.sin(f.age * 2.3 + f.s) * .025 - f.lean); m.updateMatrixWorld(); const far = Math.hypot(p.x, p.z); if (far < 150 && Math.random() < dt * 34) this.spray(f, f.yaw);
       if (!near && far < 92 && f.wait < 0) { f.wait = rnd(2.2, 3.2); f.n = 3; } if (f.n > 0 && (f.gap = (f.gap || 0) - dt) < 0) { f.gap = .13; f.n--; b.strafe(m.localToWorld(V(0, 3.1, 7.4)), .8, f); } if (!near && far < 80 && f.fish < 0) f.fish = this.fish(f) ? rnd(10, 14) : 2; if (far > 215) return b.drop(f); f.up = 1.6;
     } else if (f.k === 'torp') {
@@ -106,12 +110,11 @@ export class Voyage extends Ride {
 const S3 = [[-14, 8, -50], [13, 5, -56], [0, 10, -64], [-24, 3, -72], [22, 11, -76], [6, -5, -60]], FT = [[9.5, 6.4], [7.7, 4.8], [6.5, 3.8]];
 /** The flight home: fighters that settle behind the tail, missiles that have to be shot on the way, clouds that hide everything, and heavy bombers. */
 export class Flight extends Ride {
-  constructor(beach) { super(beach); this.air = true; this.long = this.left = 8600; this.top = 62; this.v = 62; this.end0 = 230; this.close = 420; this.marks = [4000, 2000]; this.crate = this.long * .7; this.bigs = CLOUDS.map((c) => c * this.long - 40); this.mist = CLOUDS.map((c) => c * this.long + 130); this.first = true; }
+  constructor(beach) { super(beach); this.air = true; this.long = this.left = 8600; this.top = 62; this.v = 62; this.end0 = 230; this.close = 420; this.marks = [4000, 2000]; this.crate = this.long * .7; this.bigs = CLOUDS.map((c) => c * this.long - 40); this.mist = CLOUDS.map((c) => c * this.long + 130); this.rests = [.82, .44]; this.first = true; }
   who() { return 'plane'; }
   every() { const [a, z] = FT[this.b.level]; return a + (z - a) * this.share; }
-  update(dt) { const b = this.b, g = b.g; if (this.mist.length && this.left < this.mist[0]) { this.mist.shift(); this.tell(V(0, 3.2, -9), 'נכנסים לענן!', '#ffffff', .85); } if (this.bigs.length && this.left < this.bigs[0]) { this.bigs.shift(); this.heavy(); } super.update(dt); }
-  /** After the end the plane flies on while the sign is read. */
-  glide(dt) { this.left -= this.v * dt; way.run += this.v * dt; this.roll(dt); }
+  update(dt) { const b = this.b, g = b.g; if (this.mist.length && this.left < this.mist[0]) { this.mist.shift(); this.tell(V(0, 3.2, -9), 'נכנסים לענן!', '#ffffff', .85); } if (!this.lull && this.bigs.length && this.left < this.bigs[0]) { this.bigs.shift(); this.heavy(); } super.update(dt); }
+  /* after the end the plane flies on while the sign is read (glide) */
   roll(dt) {
     const b = this.b, B = b.blast, up = b.foes.filter((f) => f.k === 'mis'); B.drift = 30; const k = b.g.world.sky.move(dt, this.left, this.long, up.length > 0) || 0;
     for (const f of up) { b.warn.hit(f); f.seen ??= (b.g.sound.alert(true), performance.now() - (this.cry ?? -1e5) > 7000 && (this.cry = performance.now(), this.tell(V(clamp(f.p.x * .3, -4, 4), 4.1, -9), 'טיל!', '#ff5a43', .9, true)), 1); if ((f.tr = (f.tr || 0) - dt) < 0) { f.tr = .03; B.puff(V(f.p.x, f.p.y, f.p.z - 2), { c: [.3, .29, .29], s: .8, to: 3.4, life: 1.9, v: V(rnd(-.3, .3), rnd(-.2, .4), 0), a: .85, drag: .6 }); } B.glow(V(f.p.x, f.p.y, f.p.z + .4), 3, [3.2, 1.3, .35]); }
