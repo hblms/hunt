@@ -22,7 +22,7 @@ export class Net {
     for (const [w, names] of Object.entries(ECHO)) for (const n of names) { const o = at[w], f = o[n]; o[n] = (...a) => { if (this.on && !this.deep && game.mode === 'beach' && !game.lobby && !this.full) this.out.push(['do', w, n, enc(a)]); this.deep++; try { return f.apply(o, a); } finally { this.deep--; } }; }
     // what these do inside happens on both sides anyway
     for (const [o, n] of [[at.blast, 'glow'], [at.blast, 'update'], [at.fx, 'update']]) { const f = o[n]; o[n] = (...a) => { this.deep++; try { return f.apply(o, a); } finally { this.deep--; } }; }
-    addEventListener('pagehide', () => this.leave());
+    addEventListener('pagehide', () => this.leave()); let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { gone = Date.now(); return; } /* back from another app: a line that slept may be dead without saying so */ if (this.role === 'host' && !this.on && !this.pc && this.mine && (this.ws?.readyState !== 1 || Date.now() - gone > 15e3)) { const w = this.ws; this.ws = null; this.tries = 0; try { w?.close(); } catch { /* closed */ } this.redial(); } });
   }
   /** Together, and the line works. */
   get live() { return this.on && !this.broken; }
@@ -34,14 +34,18 @@ export class Net {
 
   // ---- the introduction
   /** The host asks for a number. tell(what, number) reports: room, in, met, fail. */
-  open(tell) { this.leave(); this.role = 'host'; this.key = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); this.tell = tell; this.call('/open'); }
+  open(tell, again) { const n = again && this.mine; this.leave(); this.role = 'host'; this.mine = n || null; this.tries = 0; if (!n) this.own = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); this.key = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''); this.tell = tell; this.ask(); }
+  /** The same number again if there was one: its link may already be on the way to a friend. */
+  ask() { this.call(`/open/${this.mine ? this.mine + '/' : ''}${this.own}`); }
+  /** The line dropped while waiting, as when a phone goes to another app to send the link. */
+  redial() { if (this.role !== 'host' || this.on || !this.mine) return false; if (++this.tries > 8) return false; this.drop(); clearTimeout(this.timer); clearTimeout(this.plan); this.tell('away'); clearTimeout(this.redo); if (!document.hidden) this.redo = setTimeout(() => this.role === 'host' && !this.on && this.ask(), this.tries > 1 ? 2500 : 200); return true; }
   /** The guest enters with the number. */
   join(n, tell) { this.leave(); this.role = 'guest'; this.key = null; this.tell = tell; this.call('/join/' + n); }
   call(path) {
     let ws; try { ws = this.ws = new WebSocket(SERVER + path); } catch { return this.fail('server'); } this.wait(12, 'server');
     ws.onmessage = async (e) => {
       if (ws !== this.ws) return; if (e.data[0] === '~') return this.heed(e.data[1] === 's' ? 'st' : 'ev', e.data.slice(2)); const q = JSON.parse(e.data); try {
-        if (q.t === 'room') { clearTimeout(this.timer); this.tell('room', q.n); } else if (q.t === 'no') this.fail(q.why);
+        if (q.t === 'room') { clearTimeout(this.timer); this.mine = q.n; this.tries = 0; this.tell('room', q.n); } else if (q.t === 'no') this.fail(q.why);
         else if (q.t === 'in') { this.tell('in'); this.peer(); this.wait(20, 'path'); clearTimeout(this.plan); this.plan = setTimeout(() => this.around(), 5000); if (this.role === 'host') { this.wire(this.pc.createDataChannel('ev')); this.wire(this.pc.createDataChannel('st', { ordered: false, maxRetransmits: 0 })); await this.pc.setLocalDescription(); this.say('sdp', this.pc.localDescription); } }
         else if (q.t === 'relay') this.through(ws); else if (q.t === 'out') { if (this.live) return this.lost(); clearTimeout(this.plan); this.drop(); clearTimeout(this.timer); this.tell('back'); }
         else if (q.t === 'sdp' && this.pc) { await this.pc.setRemoteDescription(q.d); for (const c of this.ice.splice(0)) await this.pc.addIceCandidate(c); if (this.role === 'guest') { await this.pc.setLocalDescription(); this.say('sdp', this.pc.localDescription); } }
@@ -49,7 +53,7 @@ export class Net {
       } catch (err) { console.warn('connect', err); this.around(); }
     };
     // a number lives ten minutes; when it ends before anybody came, the host simply gets a new one
-    ws.onclose = (e) => { if (ws !== this.ws) return; if (this.live) { if (this.relay) this.lost(); return; } if (this.broken) return this.fail('gone'); if (this.role === 'host' && e.reason === 'late') return this.call('/open'); if (!this.pc || this.pc.connectionState !== 'connected') this.fail(e.reason === 'gone' ? 'none' : 'server'); };
+    ws.onclose = (e) => { if (ws !== this.ws) return; if (this.live) { if (this.relay) this.lost(); return; } if (this.broken) return this.fail('gone'); if (this.redial()) return; if (!this.pc || this.pc.connectionState !== 'connected') this.fail(e.reason === 'gone' ? 'none' : 'server'); };
   }
   wait(s, why) { clearTimeout(this.timer); this.timer = setTimeout(() => !this.live && this.fail(why), s * 1000); }
   say(t, d) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ t, d })); }
@@ -72,7 +76,7 @@ export class Net {
     if (this.live) return; if (ver !== this.ver) return this.fail('version'); if (this.role === 'guest' && /^[0-9a-f]{32}$/.test(key || '')) this.key = key;
     if (this.broken) { clearTimeout(this.timer); clearTimeout(this.plan); clearTimeout(this.limit); this.broken = 0; this.out = []; this.snaps = []; this.lag = null; this.last = undefined; this.heard = performance.now(); if (this.role === 'host') { this.say('met'); this.g.beach.dirty = true; } track('battle_mended'); return; }
     clearTimeout(this.timer); clearTimeout(this.plan); this.on = true; this.out = []; this.snaps = []; this.lag = null; this.heard = performance.now(); if (this.role === 'host') this.say('met'); this.tell('met'); }
-  fail(why) { if (this.broken) { clearTimeout(this.timer); clearTimeout(this.plan); clearTimeout(this.redo); const w = this.ws; this.ws = null; this.drop(); try { w?.close(); } catch { /* closed */ } this.redo = setTimeout(() => this.broken && this.call(`/back/${this.key}/${this.role}`), 2500); return; } const t = this.tell; this.leave(); t?.('fail', why); }
+  fail(why) { if (this.role === 'host' && !this.broken && why !== 'version' && this.redial()) { const w = this.ws; this.ws = null; try { w?.close(); } catch { /* closed */ } return; } if (this.broken) { clearTimeout(this.timer); clearTimeout(this.plan); clearTimeout(this.redo); const w = this.ws; this.ws = null; this.drop(); try { w?.close(); } catch { /* closed */ } this.redo = setTimeout(() => this.broken && this.call(`/back/${this.key}/${this.role}`), 2500); return; } const t = this.tell; this.leave(); t?.('fail', why); }
   drop() { this.relay = false; const p = this.pc; this.pc = this.ev = this.st = null; try { p?.close(); } catch { /* closed */ } }
   /** The line is cut in the middle of a battle. Both sides wait for each other for a while, under a name that only they know. */
   lost() {
@@ -81,7 +85,7 @@ export class Net {
   /** The other side is gone. */
   over() { const was = this.role; this.leave(); this.gone?.(was); }
   leave() {
-    for (const t of [this.timer, this.plan, this.redo, this.limit]) clearTimeout(t); this.broken = 0; if (this.on && this.ev?.readyState === 'open') try { this.ev.send('[["bye"]]'); } catch { /* closing */ } const ws = this.ws; this.ws = null; this.on = false; this.role = null; this.tell = null; this.out = []; this.drop(); try { ws?.close(); } catch { /* closed */ }
+    for (const t of [this.timer, this.plan, this.redo, this.limit]) clearTimeout(t); this.broken = 0; if (this.on && this.ev?.readyState === 'open') try { this.ev.send('[["bye"]]'); } catch { /* closing */ } const ws = this.ws; this.ws = null; this.on = false; this.role = null; this.tell = null; this.out = []; this.drop(); try { ws?.close(4001, 'left'); } catch { /* closed */ }
     for (const f of this.pets.values()) this.g.scene.remove(f.m); if (this.pets.size) this.g.beach.foes = []; this.pets.clear(); this.snaps = []; this.lights = []; this.burning = 0;
   }
 
@@ -117,8 +121,8 @@ export class Net {
   follow(dt) {
     const g = this.g, b = g.beach, q = this.snaps.at(-1); g.time += dt; const away = !!this.broken || !q || !!q.z || performance.now() - this.heard > 1500, idle = !q || q.s === 'menu', note = g.halt ? 'halt' : this.broken ? 'cut' : away ? 'away' : idle ? 'menu' : q.w ? 'w' + q.w : '';
     if (note !== this.note) { this.note = note; if (note) g.big.draw((p) => { if (g.halt) p.text('לצאת מהקרב?', 160, 48, 40, Y).text('בינתיים הקרב ממשיך', 160, 108, 26, W); else if (q?.w && !away) p.text('ממשיכים בעוד', 160, 34, 32, W).text(String(q.w), 160, 100, 84, Y); else if (note === 'cut') this.cut(p); else p.text(away ? 'המכשיר השני בהפסקה' : 'מחוברים!', 160, 48, away ? 31 : 36, away ? O : G).text(away ? 'הקרב ימשיך כשיחזרו אליו' : 'מחכים שיתחיל הקרב', 160, 106, 26, W); }); else if (g.last) g.big.draw(g.last); }
-    g.state = idle ? 'wait' : q.s; b.on = !idle && !away && !this.broken && !g.halt && !q.w && !!q.on; if (!b.on) b.guns[1].trigger = false; const big = !!note || !!q.big; if (big && !g.big.visible) g.big.t = 0; const over = big && !note && q.s === 'over' && !!q.m, pick = !note && q.s === 'pick' && q.p; if (pick) { const s = JSON.stringify(pick); if (s !== this.pick) { this.pick = s; g.three = pick[1]; b.up = q.u || {}; g.cards(pick[2]); g.ask3(pick[0]); } g.since = (g.since || 0) + dt; } else { this.pick = ''; g.since = 0; } const up = pick ? (pick[2] < 0 ? [g.title, ...g.wPick.slice(0, pick[1].length)] : [g.wPick[pick[2]]]) : []; g.show(...up, ...(big ? [g.big] : []), ...(g.halt ? [g.bOn, g.bMenu] : over ? [g.bAgain, g.bMenu] : [])); for (const x of [g.bAgain, g.bOn, g.bMenu, ...up]) if (over || g.halt || pick) { x.t = Math.min(1, x.t + dt * 4); x.scale.setScalar(.6 + .4 * (1 - (1 - x.t) ** 3)); }
-    { const r = !idle && Array.isArray(q.rd) && q.rd.every(Number.isFinite) && b.wheels ? q.rd : null; const to = r ? ['road', 'ship', 'air'][r[3]] || 'road' : '', here = way.air ? 'air' : way.ship ? 'ship' : way.on ? 'road' : ''; if (!b.swap && to !== here) b.blink(() => { b.blast.clear(); b.blast.drift = 0; b.seat(to); g.world.hour(r ? b.sky(to, r[4]) : q.r, true); b.dirty = true; }); if (r && b.ride && to === here) { const R = b.ride, jump = Math.abs(way.run - r[0]) > Math.max(12, r[2]); R.v = away ? 0 : r[2]; way.run = jump ? r[0] : way.run + R.v * dt + (r[0] - way.run) * Math.min(1, dt * 2); R.left = r[1]; if ((b.mile = (b.mile || 0) - dt) < 0) { b.mile = .5; b.dirty = true; } } }
+    if (!idle) g.fresh = false; g.state = idle ? 'wait' : q.s; b.on = !idle && !away && !this.broken && !g.halt && !q.w && !!q.on; if (!b.on) b.guns[1].trigger = false; const big = !!note || !!q.big; if (big && !g.big.visible) g.big.t = 0; const over = big && !note && q.s === 'over' && !!q.m, pick = !note && q.s === 'pick' && q.p; if (pick) { const s = JSON.stringify(pick); if (s !== this.pick) { this.pick = s; g.three = pick[1]; b.up = q.u || {}; g.cards(pick[2]); g.ask3(pick[0]); } g.since = (g.since || 0) + dt; } else { this.pick = ''; g.since = 0; } const up = pick ? (pick[2] < 0 ? [g.title, ...g.wPick.slice(0, pick[1].length)] : [g.wPick[pick[2]]]) : []; g.show(...up, ...(big ? [g.big] : []), ...(g.halt ? [g.bOn, g.bMenu] : over ? [g.bAgain, g.bMenu] : [])); for (const x of [g.bAgain, g.bOn, g.bMenu, ...up]) if (over || g.halt || pick) { x.t = Math.min(1, x.t + dt * 4); x.scale.setScalar(.6 + .4 * (1 - (1 - x.t) ** 3)); }
+    { const r = !idle && Array.isArray(q.rd) && q.rd.every(Number.isFinite) && b.wheels ? q.rd : null; const to = r ? ['road', 'ship', 'air'][r[3]] || 'road' : '', here = way.air ? 'air' : way.ship ? 'ship' : way.on ? 'road' : ''; if (!b.swap && to !== here) b.blink(() => { b.blast.clear(); b.blast.drift = 0; b.seat(to); g.world.hour(r ? b.sky(to, r[4]) : q.r || 1, true); b.dirty = true; }); if (r && b.ride && to === here) { const R = b.ride, jump = Math.abs(way.run - r[0]) > Math.max(12, r[2]); R.v = away ? 0 : r[2]; way.run = jump ? r[0] : way.run + R.v * dt + (r[0] - way.run) * Math.min(1, dt * 2); R.left = r[1]; if ((b.mile = (b.mile || 0) - dt) < 0) { b.mile = .5; b.dirty = true; } } }
     if (!idle) { if (g.round !== q.r || g.score !== q.sc || Math.abs(b.health - q.h) > .4 || b.ammo !== q.a) b.dirty = true; g.round = q.r; g.skill = q.l; g.score = q.sc; b.health = q.h; b.ammo = q.a; b.up = q.u || {}; b.guns[0].score = q.gs[0]; b.guns[1].score = q.gs[1]; this.take(b.guns[0], q.g); this.lights = q.L.map((a) => ({ p: V(a[0], a[1], a[2]), w: a[3] })); this.burning = q.b; } else { this.lights = []; this.burning = 0; }
     g.big.t = Math.min(1, g.big.t + dt * 4); g.big.scale.setScalar(.6 + .4 * (1 - (1 - g.big.t) ** 3)); b.update(dt);
   }
