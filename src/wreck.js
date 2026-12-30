@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { machine } from './real/machines.js'; import { SEA } from './real/place.js'; import { LOW, way } from './real/road.js'; import { U as FU } from './real/film.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, BLACK = [.05, .047, .045], still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** What is left: the model, where, how it lies (pitch, turn, roll), and how large everything around it is. */
+const GONE = new THREE.MeshBasicMaterial({ visible: false }), REST = { air: ['big', [23.5, SEA + 1.5, -34], [.75, 2.5, .35], 2], ship: ['ship', [31, SEA - 1, -49], [-.3, 1.9, .3], 3], road: ['jeep', [7, LOW + 1.25, -11.5], [.05, .9, 2.6], 1] };
+
 export class Wreck {
   /** soft: in a headset the body feels every turn that the eyes see, so there it leans only a little and gets dark sooner. */
   constructor(beach, kind) {
@@ -15,7 +18,7 @@ export class Wreck {
     const G = this.sea = new THREE.Group(); for (const [r, a, c] of [[60, 1, '#0b3546'], [5, .5, '#0d4456'], [.3, .45, '#0f5061']]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 40, 32, 1), new THREE.MeshBasicMaterial({ color: c, transparent: a < 1, opacity: a, side: THREE.BackSide, depthWrite: a === 1, fog: false })); m.position.set(0, SEA - 20.25, 0); m.renderOrder = a === 1 ? 0 : 20; m.near = r < 1; G.add(m); } this.b.g.scene.add(G);
   }
   /** When the score may be shown. */
-  get end() { return this.long + 1.5; }
+  get end() { return this.long + 2.8; }
   /** A place on the vehicle, as it leans now. */
   at(x, y, z) { return V(x, y, z).applyQuaternion(this.q).add(this.p); }
   bang(p, k, on) { const { b } = this; b.blast.boom(p, k, on); b.g.sound.blow(p, on === 'sea' ? 'sea' : 'crash'); b.place.shake(1); b.red = Math.max(b.red, .6); }
@@ -47,22 +50,22 @@ export class Wreck {
     if (t > this.bangs[0]) { this.bangs.shift(); this.bang(V(rnd(1.5, 3), LOW + .4, -4), 1.1, 'sand'); } for (const at of [.02, .45, .8]) if (u > at && (this.hits || 0) < at) { this.hits = at; b.g.sound.clang(V(0, 0, -2)); b.g.sound.thud(V(0, 0, -2)); b.place.shake(1); }
   }
 
-  /** It is over. The player looks from outside at what is left. */
+  /** It is over. The player looks from outside at what is left. It lies to the right, where the sign with the score does not hide it. */
   rest() {
-    const { b, kind } = this, W = b.g.world, B = b.blast, G = this.left = new THREE.Group(); this.after = true; this.fire = 0; this.q.identity(); this.p.set(0, 0, 0); for (const q of B.P) q.life = 0; B.films?.clear(); B.drift = 0; this.run(0, 0, true); b.g.sound.wind(.1);
-    if (kind === 'road') { const T = W.road.bed; T.position.set(3.4, LOW + 1.05, -13); T.rotation.set(.06, .7, 2.75); /* burnt out */ this.was = []; T.traverse((x) => { if (x.isMesh && !x.isInstancedMesh) { this.was.push([x, x.material]); x.material = b.M.burnt; } }); this.o = V(3.2, LOW + .7, -13); }
-    else {
-      if (kind === 'air') { W.sky.g.visible = false; W.ocean.make(); W.ocean.g.visible = true; FU.uGnd.value = -2.75; W.ocean.deck.visible = false; W.ocean.move(0); const m = machine('big', b.M); if (m.wing) m.wing.visible = false; m.traverse((x) => { if (x.isMesh) x.material = x.burnt || b.M.burnt; }); m.position.set(9, SEA + 1.2, -30); m.rotation.set(.95, .5, .3); G.add(m); this.o = V(8, SEA + 1, -28); }
-      else { const D = W.ocean.deck; D.position.set(6, SEA - .6, -20); D.rotation.set(.75, .6, .35); this.o = V(6, SEA + .6, -20); this.sea.visible = false; }
-      this.oil = Array.from({ length: 6 }, () => V(this.o.x + rnd(-9, 6), SEA + .2, this.o.z + rnd(-5, 5)));
-    }
-    b.g.scene.add(G); this.bang(this.o.clone(), 1.7, kind === 'road' ? 'sand' : 'sea');
+    const { b, kind } = this, W = b.g.world, B = b.blast, G = this.left = new THREE.Group(), M = b.M; this.after = true; this.fire = 0; this.q.identity(); this.p.set(0, 0, 0); for (const q of B.P) q.life = 0; B.films?.clear(); B.drift = 0; this.run(0, 0, true); b.g.sound.wind(.1);
+    const [model, at, turn, size] = REST[kind], m = this.hulk = machine(model, M); this.size = size; m.position.set(...at); m.rotation.set(...turn, 'YXZ'); this.o = V(at[0], kind === 'road' ? LOW + .5 : SEA + .6, at[2]);
+    for (const x of m.crew || []) x.visible = false; if (m.wing) m.wing.visible = false;
+    m.traverse((x) => { if (!x.isMesh) return; const old = x.material; x.onBeforeRender = () => {}; if (old.transparent) { x.material = GONE; return; } /* a propeller that stands still */ x.material = !M.scorched ? M.burnt : old === M.hull ? M.scorched('hull') : old === M.planks ? M.scorched('planks') : old === M.iron ? old : M.scorched(model); }); G.add(m);
+    if (kind === 'road') W.road.bed.visible = false; else { if (kind === 'air') { W.sky.g.visible = false; W.ocean.make(); W.ocean.g.visible = true; FU.uGnd.value = -2.75; W.ocean.move(0); } else this.sea.visible = false; W.ocean.deck.visible = false; this.oil = Array.from({ length: 7 }, () => V(this.o.x + rnd(-5, 4) * size, SEA + .2, this.o.z + rnd(-1, 4) * size)); }
+    b.g.scene.add(G); this.bang(this.o.clone(), 1.2 + size * .5, kind === 'road' ? 'sand' : 'sea');
   }
   burn(dt) {
-    const { b, o } = this, B = b.blast, road = this.kind === 'road', down = Math.min(1, dt); if (!road) { const m = this.kind === 'ship' ? b.g.world.ocean.deck : this.left.children[0]; m.position.y -= .1 * down; m.rotation.z += .012 * down; b.g.world.ocean.move(dt, 1e4, []); }
-    if ((this.fire -= dt) > 0) return; this.fire = .09; B.flame(V(o.x + rnd(-1, 1), o.y + .4, o.z + .6), road ? 1.5 : 2.4); B.soot(V(o.x + rnd(-.6, .6), o.y + 1.2, o.z), road ? 1.3 : 2.7); if (this.oil) { const p = this.oil[Math.floor(Math.random() * 6)]; B.flame(p, 1.3); if (Math.random() < .4) B.soot(p, .8); if (Math.random() < .5) B.foam(V(o.x + rnd(-3, 3), SEA + .1, o.z + rnd(1, 3)), 1.2); }
-    B.glow(V(o.x, o.y + .8, o.z + 1), road ? 3 : 5, [1.5, .6, .18], .5);
+    const { b, o, size: s, hulk: m } = this, B = b.blast, sea = this.oil; if (sea) { const d = Math.min(1, dt); m.position.y -= .035 * s * d; m.rotation.z += .004 * d; b.g.world.ocean.move(dt, 1e4, []); }
+    if ((this.fire -= dt) > 0) return; this.fire = .1; for (let i = 0; i < 2; i++) B.flame(V(o.x + rnd(-1, 1) * s, o.y + rnd(.2, .8) * s, o.z + s * .6), 1.1 * s);
+    B.puff(V(o.x + rnd(-.6, .6) * s, o.y + s, o.z), { c: BLACK, s: 1.3 * s, to: rnd(4.5, 6.5) * s, life: rnd(5, 7.5), v: V(rnd(.2, .7) * s, rnd(1.9, 2.6) * s, 0), a: .75, drag: .12, in: .08 });
+    if (sea) { const p = sea[Math.floor(Math.random() * 7)]; B.flame(p, .8 * s); if (Math.random() < .3) B.soot(p, .7 * s); B.foam(V(o.x + rnd(-3, 3) * s, SEA + .1, o.z + rnd(1, 2) * s), .7 * s); }
+    B.glow(V(o.x, o.y + .5 * s, o.z + s), 3 * s, [1.5, .6, .18], .4);
   }
   /** Everything back in its place, for the next game. */
-  clear() { const W = this.b.g.world; this.left?.removeFromParent(); this.sea?.removeFromParent(); this.sea?.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }); for (const [x, m] of this.was || []) x.material = m; if (W.sky) W.sky.fall = 0; for (const x of [W.ocean?.deck, W.road?.bed]) if (x) { x.visible = true; x.position.set(0, 0, 0); x.rotation.set(0, 0, 0); } this.b.g.sound.wind(0); }
+  clear() { const W = this.b.g.world; this.left?.removeFromParent(); this.sea?.removeFromParent(); this.sea?.children.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });  if (W.sky) W.sky.fall = 0; for (const x of [W.ocean?.deck, W.road?.bed]) if (x) { x.visible = true; x.position.set(0, 0, 0); x.rotation.set(0, 0, 0); } this.b.g.sound.wind(0); }
 }
