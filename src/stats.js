@@ -2,7 +2,8 @@
 // It works on the real address alone: not in tests, not on a computer where the game is being built.
 const ID = 'G-5QBG415YEL', HOME = 'hblms.github.io';
 const on = location.hostname === HOME && !/^#test/.test(location.hash);
-const UA = navigator.userAgent, worn = /OculusBrowser|Quest|Pico|Wolvic|VisionPro|\bVR\b|\bXR\b/i.test(UA);
+/** The browser of a headset. */
+const UA = navigator.userAgent; export const worn = /OculusBrowser|Quest|Pico|Wolvic|VisionPro|\bVR\b|\bXR\b/i.test(UA);
 /** A phone or a tablet. Chrome on Android offers to split the screen in two for a cardboard box with lenses; nobody means that here. */
 export const handheld = !worn && (/Android|iPhone|iPad/i.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1));
 const kind = worn ? 'headset' : handheld || matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer';

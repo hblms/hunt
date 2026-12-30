@@ -1,4 +1,4 @@
-import * as THREE from 'three'; import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import * as THREE from 'three'; import { MeshoptDecoder } from 'meshoptimizer/decoder'; import { SUMS } from './sums.js';
 
 // The files of the realistic beach: shapes, photographs and recordings. They are made by tools/ and listed in credits.html.
 const T = {}, G = {}; let head = null, buf = null, start = 0;
@@ -9,25 +9,35 @@ export const SURFACES = [['sand_d', 1], ['sand_n', 0], ['conc_d', 1], ['wood_d',
 /** Every file, for the page that keeps the game on the device. */
 export const files = () => ['shapes.bin', 'sky.bin', ...Object.entries(MODELS).flatMap(([m, [n, r]]) => [m + '_d.webp', ...(n ? [m + '_n.webp'] : []), ...(r === 1 ? [m + '_r.webp'] : [])]), ...SURFACES.map(([n]) => n + '.webp'), ...FILMS.map((n) => n + '.webp'), ...[1, 2, 3, 4, 5].map((i) => `sky${i}.webp`), ...SOUNDS.map((s) => s + '.mp3')];
 
-async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(url); return r; }
-async function picture(url, { srgb = false, repeat = false, plain = false } = {}) {
-  const b = await (await get(url)).blob(), im = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = new THREE.Texture(im); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = plain ? 1 : 4; t.needsUpdate = true; return t;
+/** One file. When nothing arrives for a while the line is stuck: it is dropped and asked for again, instead of waiting for ever. got(bytes) is told what arrives. */
+async function get(url, got) {
+  for (let turn = 0; ; turn++) {
+    const stop = new AbortController(); let t, sum = 0; const alive = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), 7000 + turn * 5000); }; alive();
+    try { const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw Object.assign(new Error(url), { gone: r.status < 500 }); if (!r.body?.getReader) return await r.blob(); const L = [], w = r.body.getReader(); for (;;) { const { done, value } = await w.read(); if (done) break; alive(); L.push(value); sum += value.length; got?.(value.length); } return new Blob(L, { type: r.headers.get('content-type') || '' }); } catch (e) { got?.(-sum); if (e.gone || turn > 3) throw e; stock.stuck?.(); await new Promise((r) => setTimeout(r, 300 * (turn + 1))); } finally { clearTimeout(t); }
+  }
 }
-const unzip = async (r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-/** Fetches everything side by side. seen(share) is told how much has arrived. Throws if anything is missing. */
-/** small: photographs of half the size, a third of the download. */
-export async function load(base, v = '', seen = () => {}, small = false) {
-  stock.small = small;
-  await MeshoptDecoder.ready; const all = [], go = (f) => all.push(f), u = (f) => base + (small && f.endsWith('.webp') ? 'small/' : '') + f + v; let done = 0;
-  go(async () => { buf = await unzip(await get(u('shapes.bin'))); const n = new DataView(buf).getUint32(0, true); head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); start = 4 + n; });
-  go(async () => { const b = await unzip(await get(u('sky.bin'))), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); h.env = h.hours.map((_, i) => new Uint8Array(b, 4 + n + i * h.w * h.h * 4, h.w * h.h * 4)); stock.sky = h; });
-  for (const [m, [n, r]] of Object.entries(MODELS)) { go(async () => { T[m + '_d'] = await picture(u(m + '_d.webp'), { srgb: true }); }); if (n) go(async () => { T[m + '_n'] = await picture(u(m + '_n.webp')); }); if (r === 1) go(async () => { T[m + '_r'] = await picture(u(m + '_r.webp')); }); }
-  for (const [n, srgb] of SURFACES) go(async () => { T[n] = await picture(u(n + '.webp'), { srgb: !!srgb, repeat: true }); });
-  for (const n of FILMS) go(async () => { T[n] = await picture(u(n + '.webp'), { plain: true }); });
-  for (const i of [1, 2, 3, 4, 5]) go(async () => { T['sky' + i] = await picture(u(`sky${i}.webp`), { srgb: true, plain: true }); });
-  await Promise.all(all.map((f) => f().then(() => { stock.share = ++done / all.length; seen(stock.share); }))); stock.ok = !stock.late;
-  // nobody waits for the recordings: they arrive while the first page is on the screen, those of the battle first
-  stock.rest = (async () => { const L = [...SOUNDS]; const one = async () => { for (let s; (s = L.shift());) try { stock.sounds[s] = await (await get(u(s + '.mp3'))).arrayBuffer(); stock.heard?.(s); } catch (e) { console.warn('recording', s, e); } }; await Promise.all([one(), one(), one(), one()]); })();
+const bits = (b) => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+/** A picture that may come later: until then it is one dot in a colour that fits. */
+function blank(n, { srgb = false, repeat = false, plain = false } = {}) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 1; if (!/^(boom|smoke|palm_d|chute_d)$/.test(n)) { g.fillStyle = /_n$/.test(n) ? '#8080ff' : /_r$/.test(n) ? '#ffcc00' : /^sky/.test(n) ? '#a9d6fa' : /^cliff|^stone/.test(n) ? '#8a8474' : '#75715e'; g.fillRect(0, 0, 1, 1); }
+  const t = T[n] = new THREE.Texture(c); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = plain ? 1 : 4; t.needsUpdate = true;
+}
+const unzip = async (b) => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+// what the first look out of the bunker needs. Nobody waits for the rest; it comes while the menu is on the screen, in this order
+const FIRST = ['sky1', 'sand_d', 'sand_n', 'conc_d', 'wood_d', 'gun_d', 'gun_n', 'gun_r', 'arm_d', 'arm_n', 'bag_d'], NEXT = ['bag_n', 'smoke', 'boom', 'hedgehog_d', 'cliff_d', 'palm_d', 'hull_d', 'hull_n', 'jeep_d', 'jeep_n', 'plane_d'];
+// in a headset these stay large: they are close to the eye, or always in sight
+const LARGE = ['gun_d', 'arm_d', 'sand_d', 'sky1', 'sky2', 'sky3', 'sky4', 'sky5'];
+/** small: photographs of half the size, a third of the download. near: a headset, where the closest ones stay large. seen(share) is told how much has arrived of what is needed first. Throws if any of that is missing. */
+export async function load(base, seen = () => {}, small = false, near = false) {
+  stock.small = small; stock.used = []; const file = (f) => { const k = (small && f.endsWith('.webp') && !(near && LARGE.includes(f.slice(0, -5))) ? 'small/' : '') + f; stock.used.push(k); return k; }, u = (k) => `${base}${k}?h=${SUMS[k][0]}`;
+  const pics = []; for (const [m, [n, r]] of Object.entries(MODELS)) { pics.push([m + '_d', { srgb: true }]); if (n) pics.push([m + '_n']); if (r === 1) pics.push([m + '_r']); } for (const [n, srgb] of SURFACES) pics.push([n, { srgb: !!srgb, repeat: true }]); for (const n of FILMS) pics.push([n, { plain: true }]); for (const i of [1, 2, 3, 4, 5]) pics.push(['sky' + i, { srgb: true, plain: true }]); for (const [n, o] of pics) blank(n, o);
+  const put = async (n, got) => { const im = await bits(await get(u(file(n + '.webp')), got)), t = T[n]; if (stock.place) await stock.place(t); t.dispose(); t.image = im; t.needsUpdate = true; stock.show?.(t); };
+  const first = FIRST.map((n) => n + '.webp'), all = ['shapes.bin', 'sky.bin', ...first].reduce((s, f) => s + SUMS[(small && f.endsWith('.webp') && !(near && LARGE.includes(f.slice(0, -5))) ? 'small/' : '') + f][1], 0); let have = 0; const got = (n) => { have += n; seen(stock.share = Math.min(1, have / all)); };
+  await Promise.all([MeshoptDecoder.ready, (async () => { buf = await unzip(await get(u(file('shapes.bin')), got)); const n = new DataView(buf).getUint32(0, true); head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); start = 4 + n; })(),
+    (async () => { const b = await unzip(await get(u(file('sky.bin')), got)), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); h.env = h.hours.map((_, i) => new Uint8Array(b, 4 + n + i * h.w * h.h * 4, h.w * h.h * 4)); stock.sky = h; })(), ...FIRST.map((n) => put(n, got))]); stock.ok = !stock.late;
+  // the other pictures, then the recordings, those of the battle first. One that does not come is tried again later
+  const run = async (L, f) => { const miss = [], one = async () => { for (let s; (s = L.shift());) try { await f(s); } catch (e) { miss.push(s); } }; await Promise.all([one(), one(), one(), one()]); return miss; }, sound = async (s) => { stock.sounds[s] = await (await get(u(file(s + '.mp3')))).arrayBuffer(); stock.heard?.(s); };
+  stock.rest = (async () => { const rest = pics.map(([n]) => n).filter((n) => !FIRST.includes(n) && !NEXT.includes(n)); let P = await run([...NEXT, ...rest], put), S = await run([...SOUNDS], sound); for (let i = 0; i < 5 && P.length + S.length; i++) { await new Promise((r) => setTimeout(r, 4000 * (i + 1))); P = await run(P, put); S = await run(S, sound); } if (P.length + S.length) console.warn('beach files that did not come', P, S); stock.all = !P.length; })();
 }
 export const tex = (n) => T[n];
 export const has = (name, part = 'body') => !!head?.[name]?.parts[part];

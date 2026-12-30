@@ -72,7 +72,7 @@ export class Voyage extends Ride {
   who() { const k = this.share, b = this.b, has = (q) => b.foes.filter((f) => f.k === q).length; if (this.n < 2) return 'pt'; if (!this.list.length) this.list = k < .3 ? ['pt', 'low', 'pt'] : ['pt', 'heli', 'low', 'pt', 'plane', 'pt']; const q = this.list.shift(); return q === 'heli' && has('heli') ? 'plane' : q; }
   every() { const [a, z] = PT[this.b.level]; return a + (z - a) * this.share; }
   update(dt) {
-    if (!this.lull && this.subs.length && this.left < this.long * this.subs[0]) { this.subs.shift(); this.rise(); } if ((this.lap = (this.lap || 0) - dt) < 0) { this.lap = rnd(3.5, 6); this.b.g.sound.wash(V(rnd(-9, 9), -2.6, -7)); } super.update(dt);
+    if (!this.lull && this.subs.length && this.left < this.long * this.subs[0]) { this.share0 = this.subs.shift() - .05; this.rise(); } if ((this.lap = (this.lap || 0) - dt) < 0) { this.lap = rnd(3.5, 6); this.b.g.sound.wash(V(rnd(-9, 9), -2.6, -7)); } super.update(dt);
   }
   roll(dt) { const b = this.b; b.blast.drift = this.v; b.g.world.ocean.move(dt, this.left, b.foes); for (const f of b.foes) if (f.k === 'torp') { /* where to look: the arrow stays over it until it is gone */ b.warn.hit(f); f.seen ??= (b.g.sound.alert(true), this.tell(V(clamp(f.p.x * .3, -4, 4), 3.1, -9), 'טורפדו במים!', '#ff5a43', .8, true), 1); } for (const q of b.boils) q.p.z -= this.v * dt; }
   add(k) {
