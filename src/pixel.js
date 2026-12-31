@@ -29,7 +29,7 @@ export class Pix {
   side(x, w = 0) { return HE ? x : this.w - x - w; }
   text(t, x, y, px, col, o = {}) {
     if (HE) return this.put(t, x, y, px, col, o); const s = tr(t), al = { left: 'right', right: 'left' }[o.align] || 'center'; x = this.w - x;
-    ruler.font = `800 ${px}px Assistant, sans-serif`; ruler.direction = 'ltr'; const wide = ruler.measureText(s).width, room = (al === 'center' ? 2 * Math.min(x, this.w - x) : al === 'left' ? this.w - x : x) - (o.outline ? 6 : 8); if (s !== t && wide > room) px = Math.max(9, px * room / wide); return this.put(s, x, y, this.k > 1 ? px : Math.floor(px), col, { ...o, align: al, dir: 'ltr' });
+    ruler.font = `800 ${px}px Assistant, sans-serif`; ruler.direction = 'ltr'; const wide = ruler.measureText(s).width, room = (al === 'center' ? 2 * Math.min(x, this.w - x) : al === 'left' ? this.w - x : x) - (o.outline ? 6 : 8); if (wide > room + (s === t ? 8 : 0)) px = Math.max(9, px * room / wide); return this.put(s, x, y, this.k > 1 ? px : Math.floor(px), col, { ...o, align: al, dir: 'ltr' });
   }
   put(t, x, y, px, col, { align = 'center', dir = 'rtl', outline } = {}) {
     if (this.k > 1) { const g = this.g; g.font = `700 ${px * .94}px Assistant, sans-serif`; g.direction = dir; g.textAlign = align; g.textBaseline = 'middle'; if (outline) { g.lineJoin = 'round'; g.lineWidth = px * .16; g.strokeStyle = 'rgba(20,18,14,.8)'; g.strokeText(t, x, y + px * .04); } g.fillStyle = CALM[col] || col; g.fillText(t, x, y + px * .04); return this; }

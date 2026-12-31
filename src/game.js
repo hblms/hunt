@@ -134,7 +134,7 @@ rec(m) { return this.skill === 1 ? m : `${m}-${this.skill}`; }
   /** The sign that brings it back. */
   saved(k) {
     const s = k && saves()[k]; if (!s || (['road', 'ship', 'air', 'snow', 'bell'].includes(k) && !this.beach.wheels)) return []; this.bSave.key = k; const [he, en] = { beach: ['החוף', 'The beach'], road: ['הטנדר', 'The pickup'], ship: ['האונייה', 'The ship'], air: ['המטוס', 'The plane'], snow: ['המזחלת', 'The sledge'], bell: ['המסוק', 'The helicopter'], ducks: ['ברווזים', 'Ducks'], plates: ['צלחות', 'Plates'] }[k], r = s.ride, at = r && s.only ? say2(`${Math.round((1 - r.left / r.long) * 100)}% מהדרך`, `${Math.round((1 - r.left / r.long) * 100)}% of the way`) : s.only ? say2('בהתחלה', 'at the start') : s.mode === 'beach' ? say2(`גל ${s.round}`, `wave ${s.round}`) : say2(`סיבוב ${s.round}`, `round ${s.round}`);
-    this.bSave.draw((p) => { p.text(say2(`להמשיך: ${he}, ${at}`, `Continue: ${en}, ${at}`), 165, 20, 26, Y); p.text(say2(`המשחק השמור · ${num(s.score)} נקודות`, `Saved game · ${num(s.score)} points`), 165, 45, 17, W); }); return [this.bSave];
+    this.bSave.draw((p) => { p.text(say2(`להמשיך: ${he}`, `Continue: ${en}`), 165, 20, 26, Y); p.text(say2(`${at} · ${num(s.score)} נקודות`, `${at[0].toUpperCase() + at.slice(1)} · ${num(s.score)} points`), 165, 45, 17, W); }); return [this.bSave];
   }
   /** Back into a game that was left. */
   reopen(k) {
