@@ -102,8 +102,8 @@ export class Net {
   }
   /** Remembers what is drawn on the big sign, so that it can be drawn on the other side too. */
   sign(fn) { if (!this.host || this.g.lobby || this.g.mode !== 'beach') return; const L = [], p = new Proxy({}, { get: (_, n) => (...a) => { L.push([n, ...a]); return p; } }); fn(p); this.send('say', L); }
-  gun(w) { return [w.point.x, w.point.y, w.point.z, w.heat, w.kick].map(r2).concat(w.hot ? 1 : 0, w.run ? 1 : 0, r2(w.spin || 0)); }
-  take(w, a) { w.point.set(a[0], a[1], a[2]); w.heat = a[3]; w.kick = a[4]; w.hot = !!a[5]; w.run = !!a[6]; w.spin = a[7] || 0; }
+  gun(w) { return [w.point.x, w.point.y, w.point.z, w.heat, w.kick].map(r2).concat(w.hot ? 1 : 0, w.run ? 1 : 0); }
+  take(w, a) { w.point.set(a[0], a[1], a[2]); w.heat = a[3]; w.kick = a[4]; w.hot = !!a[5]; w.run = !!a[6]; }
   /** Called once a frame on both sides. */
   tick(now, paused) {
     if (!this.on) return; if (this.broken) { this.out = []; return; } if (this.out.length && this.ev?.readyState === 'open') { if (this.relay) while (this.out.length) this.ev.send(JSON.stringify(this.out.splice(0, 60))); else this.ev.send(JSON.stringify(this.out)); this.out = []; }
