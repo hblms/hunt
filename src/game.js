@@ -167,6 +167,8 @@ rec(m) { return this.skill === 1 ? m : `${m}-${this.skill}`; }
     this.show(this.title, this.wNet, this.wTurns, this.bBack, ...(this.vr || this.touch ? [] : [this.wKeys]));
   }
   /** The last question before a game: how hard. go: what starts it; back: where it was asked; mode: which game. */
+  /** From the games page straight to one game: only the level is asked. */
+  direct(k) { const to = KINDS2.includes(k) ? k : false; if (to && !this.beach.wheels) return; this.page0 = ''; this.ask(k, to || k === 'beach' ? () => { this.only = to; this.duo = this.turns = 0; if (this.net?.on) this.net.leave(); this.start('beach'); } : () => this.start(k), () => this.menu()); }
   ask(mode, go, back) {
     this.state = 'menu'; this.page = 'skill'; this.begin = go; this.back = back; this.title.draw((p) => p.text('באיזו רמה מתחילים?', 150, 27, 36, Y));
     this.wSkill.forEach((b, i) => { const s = SKILLS[i], on = i === this.skill; b.draw((p) => { for (let k = 0; k < 4; k++) p.rect(100 + (1.5 - k) * 24 - 9, 42 - k * 7, 18, 12 + k * 7, k <= i ? [G, Y, O, '#ff5a43'][i] : '#ffffff2b'); p.text(s.name, 100, 82, 33, on ? Y : W); p.text(s.note || (mode === 'mix' || ['road', 'ship', 'air', 'snow', 'bell', 'rail'].includes(mode) ? (i === 3 ? 'הכול הכי מהר' : 'הכול מהר יותר') : mode === 'beach' ? `ישר לגל ${s.from}` : `ישר לסיבוב ${s.from}`), 100, 113, 18, G); }); }); this.show(this.title, ...this.wSkill, this.bBack, ...(this.page0 === 'pair' ? [] : this.saved(mode)));
