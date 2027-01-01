@@ -93,6 +93,8 @@ export class Sound {
       for (let i = 0; i < steel; i++) { const w = when + .45 + R() * 1.3 * k, f = 420 + R() * 1500; for (const [h, v] of [[1, .3], [1.52, .2], [2.37, .13]]) this.tone('sine', f * h, f * h * .985, .16 + R() * .25, v, { p: q, when: w, a: .002 }); this.hiss(3800, 900, .035, .7, { p: q, when: w, type: 'bandpass', q: 1.5 }); }
     } finally { this.to = null; }
   }
+  /** One wheel over a joint between two rails. */
+  joint(when, k) { if (this.hush) return; this.tone('sine', 150, 62, .07, .34 * k, { when, lp: 0 }); this.hiss(1900, 420, .035, .3 * k, { when, type: 'bandpass', q: 1.2 }); }
   /** Guns of the rest of the war, beyond the horizon. */
   far(p) { const when = this.late(p); if (!this.once('boom1', 4, { p, when, rate: .55 + Math.random() * .15, wet: .1 })) this.hiss(300, 50, 1.6, 3, { p, when, wet: .1 }); }
   /** A bullet on steel: the knock, the plate ringing and sometimes the bullet whining away. */

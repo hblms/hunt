@@ -1,7 +1,7 @@
 // Where the enemies come from, and how much of the time our own machine hides them: node test/sides.mjs [address]
 import { open, wait } from './common.mjs'; const url = process.argv.find((a) => a.startsWith('http')); let bad = 0; const { page: p, errors, close } = await open({ url, width: 1280, height: 720 });
 try {
-  await p.click('#go'); await wait(1500); const r = {}; for (const one of ['wave', 'road', 'ship', 'air', 'snow', 'bell'].filter((k) => !process.argv[2] || process.argv[2].startsWith('http') || k === process.argv[2]))
+  await p.click('#go'); await wait(1500); const r = {}; for (const one of ['wave', 'road', 'ship', 'air', 'snow', 'bell', 'rail'].filter((k) => !process.argv[2] || process.argv[2].startsWith('http') || k === process.argv[2]))
   Object.assign(r, await p.evaluate((one) => { const { game: g, beach: b, world: w, cam } = hunt, out = {}, T = cam.position.constructor; b.hurt = () => {}; const ray = new hunt.THREE.Raycaster(), hides = (q) => { const eye = cam.getWorldPosition(new T()); ray.set(eye, q.clone().sub(eye).normalize()); ray.far = 30; return ray.intersectObjects(w.sky.g.children.filter((m) => m.isMesh && m.castShadow), false).length > 0; };
     const step = (s, f) => { for (let t = 0; t < s; t += 1 / 20) { w.update(t, 1 / 20); g.update(1 / 20); f?.(); } };
     for (const way of [one]) { const o = out[way] = { L: 0, C: 0, R: 0, run: 0, last: '', now: 0, seen: 0, hid: 0, one: 0, few: 0 };

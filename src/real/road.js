@@ -7,7 +7,7 @@ import { real, U } from './film.js'; import { tex, shape } from './stock.js'; im
 const HEAD = typeof navigator !== 'undefined' && /Quest|Oculus/i.test(navigator.userAgent), RICH = !handheld && !HEAD, LEN = 60, PER = 180, N = 9, W = Math.PI * 2 / PER, cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), sm = (a, b, v) => { const t = cl((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mod = (a, n) => ((a % n) + n) % n;
 /** How far behind the truck the harbour gate is left when the ride ends. */
 export const LOW = -.95;
-export const way = { on: false, ship: false, air: false, snow: false, run: 0 };
+export const way = { on: false, ship: false, air: false, snow: false, rail: false, fell: null, run: 0 };
 const F1 = [9, 88], F2 = [2.5, 39];
 /** Where the middle of the road is, z metres from the truck. At the truck it always points straight. */
 export const bend = (z) => { let x = 0; for (const [a, l] of [F1, F2]) { const p = way.run / l; x += a * (Math.sin(p + z / l) - Math.sin(p) - z / l * Math.cos(p)); } return x; };

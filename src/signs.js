@@ -13,6 +13,7 @@ const ART = {
   air: (g) => { line(g, SAND, 'M10 34q14-13 44-13h56l16-17h12l-7 27-58 8H36q-19 0-26-5z'); line(g, BONE, 'M66 32L44 54h20l34-22'); line(g, LEAF, 'M130 22l18 6M134 30l14 5'); },
   snow: (g) => { line(g, SAND, 'M14 34h34l12-16h28l14 16h22l12 12M22 34v14h86'); line(g, BONE, 'M10 58h112q14 0 18-13M34 48v10M96 48v10'); line(g, '#a9d8e8', 'M14 6v14M8 9.500l12 7M20 9.500l-12 7M128 4v14M122 7.500l12 7M134 7.500l-12 7'); },
   bell: (g) => { line(g, SAND, 'M44 28h36q22 0 26 20H58q-14 0-18-10zM42 32L12 26v-10M80 28v20'); line(g, BONE, 'M20 10h104M72 10v18'); line(g, LEAF, 'M52 60h58M66 48v12M94 48v12'); },
+  rail: (g) => { line(g, SAND, 'M12 46V26h30V12h34v14h42l16 20zM52 20h14'); for (const x of [30, 56, 92, 116]) { g.fillStyle = BONE; g.beginPath(); g.arc(x, 52, 8, 0, 7); g.fill(); } line(g, LEAF, 'M4 64h142'); },
   ship: (g) => { line(g, SAND, 'M6 36h138l-14 24H20z'); line(g, BONE, 'M58 36V20h40v16M70 20V6h12v14'); line(g, LEAF, 'M6 34V16M0 16h20'); },
   fast: (g) => { for (const y of [15, 35, 55]) { line(g, SAND, `M66 ${y - 6}h24q14 0 20 6q-6 6-20 6h-24z`); line(g, BONE, `M${y === 35 ? 24 : 36} ${y}H54`); } },
   wide: (g) => line(g, '#ff9a5a', 'M75 2l8 18 19-11-6 20 24 4-22 10 13 18-22-7-5 14-10-13-16 11 1-19-24 1 18-15-17-16 23 3z'),

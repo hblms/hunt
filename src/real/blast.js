@@ -4,7 +4,7 @@ import { tex } from './stock.js';
 import { FILM } from './film.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), N = 280, ND = 90, NC = 26, NM = 56, NT = 150, OFF = new THREE.Matrix4().makeScale(0, 0, 0);
-const SMOKE = [.34, .33, .32], BLACK = [.075, .07, .068], WHITE = [.92, .94, .95], SAND = [.72, .6, .42], COLD = [1.3, 1.5, 1.78], EARTH = [.4, .29, .18], HOT = [2.6, 1.5, .62], RED = [1.9, .62, .16], FIRE = [1.65, .7, .17], EMBER = [1.15, .3, .05];
+const SMOKE = [.34, .33, .32], BLACK = [.075, .07, .068], WHITE = [.92, .94, .95], SAND = [.72, .6, .42], COLD = [1.3, 1.5, 1.78], EARTH = [.4, .29, .18], DESERT = [.86, .6, .4], HOT = [2.6, 1.5, .62], RED = [1.9, .62, .16], FIRE = [1.65, .7, .17], EMBER = [1.15, .3, .05];
 export const floor = (x, z) => (isSea(x, z) ? SEA : H(x, z));
 
 /** Smoke, fire, water, splinters, brass and the marks on the sand. */
@@ -40,7 +40,7 @@ export class Blast {
       if (this.place.stock) (this.place.flashes ||= []).push({ p: p.clone(), w: 140 * k }); this.place.fl = Math.max(this.place.fl || 0, Math.min(1, .5 * k) * Math.min(1, 1600 / (p.lengthSq() + 200))); }
   }
   /** What is thrown up from the ground: sand, or snow. */
-  get soil() { return way.snow ? COLD : way.bell ? EARTH : SAND; }
+  get soil() { return way.snow ? COLD : way.rail ? DESERT : way.bell ? EARTH : SAND; }
   hitSand(p, d) { const s = .5 + d * .012; this.puff(p, { c: this.soil, s: s * .5, to: s * 2, life: .55, v: V(rnd(-.4, .4), rnd(2.4, 3.8), rnd(-.4, .4)), g: 7, a: .85, in: .02 }); if (Math.random() < .4) this.puff(p, { c: this.soil, s: s * .4, to: s * 2.6, life: 1.1, v: V(rnd(-.6, .6), .7, .3), a: .35 }); }
   hitSea(p, d) { const s = .9 + d * .014; this.puff(V(p.x, SEA + s * .55, p.z), { k: 6, c: WHITE, s: s * .8, to: s * 1.6, life: .5, r: rnd(-.1, .1), w: 0, v: V(0, 1.6, 0), g: 5, a: .95, in: .03 }); }
   /** What a gun leaves in the air in front of its barrel. */

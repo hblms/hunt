@@ -4,7 +4,7 @@ import { Kit, cl, sm, blend } from './kit.js';
 import { sheets } from './sheets.js'; import { sectors } from './sector.js'; import { handheld } from '../stats.js';
 import { rng } from '../vox.js';
 import { stock, tex, shape, skin, skyAround } from './stock.js';
-import { U as FU, SKY, SKYALL, real, turning as turnShade } from './film.js'; import { way, roadH, roadSea } from './road.js'; import { snowH } from './snow.js'; import { bellH, bellSea } from './river.js';
+import { U as FU, SKY, SKYALL, real, turning as turnShade } from './film.js'; import { way, roadH, roadSea } from './road.js'; import { snowH } from './snow.js'; import { bellH, bellSea } from './river.js'; import { railH } from './desert.js';
 
 /** The water. Under the helicopter it is as far down as the helicopter is high. */
 export let SEA = -2.6; export const setSea = (y = -2.6) => { SEA = y; };
@@ -12,7 +12,7 @@ export const SHORE = 38, SLOTS = [-27, -18, -9, 0, 9, 18, 27];
 const PITS = [[-7, -17, 1.9], [11.5, -23, 2.4], [-20, -27, 2.2], [3.5, -30, 1.7], [22, -16, 2], [-13, -33, 1.8], [30, -30, 2.3], [-33, -24, 2.1]];
 const bay = (x) => Math.sin(x * .045) * 1.5 + Math.sin(x * .11 + 1) * .6;
 /** Height of the ground, on the beach or along the coast road. */
-export const H = (x, z) => (way.air ? -300 : way.bell ? bellH(x, z) : way.ship ? SEA : way.snow ? snowH(x, z) : way.on ? roadH(x, z) : sandH(x, z)), isSea = (x, z) => (way.bell ? bellSea(x, z) : way.air || way.snow ? false : way.ship ? true : way.on ? roadSea(x, z) : -z > SHORE + 1);
+export const H = (x, z) => (way.air ? -300 : way.bell ? bellH(x, z) : way.ship ? SEA : way.snow ? snowH(x, z) : way.rail ? railH(x, z) : way.on ? roadH(x, z) : sandH(x, z)), isSea = (x, z) => (way.bell ? bellSea(x, z) : way.air || way.snow || way.rail ? false : way.ship ? true : way.on ? roadSea(x, z) : -z > SHORE + 1);
 const sandH = (x, z) => { const q = -z + bay(x) * sm(12, 34, -z), s = cl((q - 8) / (SHORE - 8)); let h = -.25 - s * 2.2 + (Math.sin(x * .21 + z * .3) * .13 + Math.sin(x * .53 - z * .41) * .06) * Math.sin(s * Math.PI) - Math.max(0, q - SHORE) * .1; for (const [a, b, r] of PITS) { const d = Math.hypot(x - a, z - b) / r; if (d < 1.6) h += d < 1 ? -.34 * (1 - d * d) + .1 * d : .1 * sm(1.6, 1, d); } return h; };
 
 const c3 = (h) => new THREE.Color(h), dir = (az, el) => { const a = az / 57.3, e = el / 57.3; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
@@ -134,7 +134,7 @@ export class Place {
   shade(size, live) {
     if (!this.stock) return; const k = this.key, on = size > 0, c = k.shadow.camera;
     // Without a light that throws shadows every material needs another program, and building them in the middle of a game stops it for a moment. So there the shadows only become empty and are not drawn again; the next visit starts without them.
-    if (live && !on && k.castShadow) { if (!this.void) { this.void = c.far; c.far = c.near + .01; c.updateProjectionMatrix(); this.once = true; } return; } if (this.void) { c.far = this.void; this.void = 0; c.updateProjectionMatrix(); } this.slack = size > 1024 ? 2 : 3; this.road?.cast(size > 1024); this.snow?.cast(size > 1024); this.bell?.cast(size > 1024); if (on && k.shadow.mapSize.x !== size) { k.shadow.mapSize.set(size, size); k.shadow.map?.dispose(); k.shadow.map = null; this.renderer.shadowMap.needsUpdate = true; } if (k.castShadow === on) return; k.castShadow = on; for (const m of [...this.lit, this.beach.material, ...(this.land?.mats || [])]) m.needsUpdate = true; }
+    if (live && !on && k.castShadow) { if (!this.void) { this.void = c.far; c.far = c.near + .01; c.updateProjectionMatrix(); this.once = true; } return; } if (this.void) { c.far = this.void; this.void = 0; c.updateProjectionMatrix(); } this.slack = size > 1024 ? 2 : 3; this.road?.cast(size > 1024); this.snow?.cast(size > 1024); this.bell?.cast(size > 1024); this.rail?.cast(size > 1024); if (on && k.shadow.mapSize.x !== size) { k.shadow.mapSize.set(size, size); k.shadow.map?.dispose(); k.shadow.map = null; this.renderer.shadowMap.needsUpdate = true; } if (k.castShadow === on) return; k.castShadow = on; for (const m of [...this.lit, this.beach.material, ...(this.land?.mats || [])]) m.needsUpdate = true; }
   /** Steel crosses, palms and stones on the sand. */
   props(R) {
     const o = new THREE.Object3D(), many = (name, far, mat, list, shade = true) => { const m = new THREE.InstancedMesh(shape(name, 'body', far), mat, list.length); list.forEach(([x, z, s, yaw, dy = 0, tilt = 0], i) => { o.position.set(x, H(x, z) + dy, z); o.rotation.set(tilt, yaw, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.castShadow = shade; m.receiveShadow = true; const L = sectors(m, 12); this.g.add(...L); return L; }, M = this.M;
@@ -159,6 +159,6 @@ export class Place {
     for (const m of [this.con, this.wood, this.net.material, this.mapM]) m.color.copy(n.room).multiplyScalar(m === this.mapM ? .34 : m === this.net.material ? .8 : 1); this.tint = (this.tint || c3('#fff')).copy(n.sky).lerp(n.kc, .45).multiplyScalar(cl(n.key / 3.6 + n.star * .06, .22, 1)); this.haze = U.uLow.value; this.sunNow = n.sunL.clone().multiplyScalar(n.key); this.skyL = n.skyL;
   }
   /** Something hit the bunker: the lamp swings. */
-  shake(k) { for (const q of [this.road, this.snow]) if (q) q.kick = Math.max(q.kick, k); this.flick = Math.max(this.flick || 0, Math.min(1, k)); this.sw[1] += (Math.random() - .5) * k * 3; this.sw[3] += (Math.random() < .5 ? -1 : 1) * k * 1.6; }
+  shake(k) { for (const q of [this.road, this.snow, this.rail]) if (q) q.kick = Math.max(q.kick, k); this.flick = Math.max(this.flick || 0, Math.min(1, k)); this.sw[1] += (Math.random() - .5) * k * 3; this.sw[3] += (Math.random() < .5 ? -1 : 1) * k * 1.6; }
   update(t, dt) { this.U.uT.value = t % 3600; if (this.stock && this.flick) { /* a hit loosens the lamp's wire: it flickers for a moment */ this.flick *= Math.exp(-dt * 1.3); if (this.flick < .02) this.flick = 0; FU.uLamp.value.setRGB(1.7, 1.15, .6).multiplyScalar((this.now?.lamp ?? 1) * (1 - Math.min(.92, this.flick * 1.5 * Math.abs(Math.sin(t * 61) * Math.sin(t * 17.3))))); } if (this.stock) { FU.uT.value = t % 3600; this.fl = (this.fl || 0) * Math.exp(-dt * 24); FU.uFl.value.setRGB(3, 2.1, 1.1).multiplyScalar(this.fl); if (this.void) { this.renderer.shadowMap.needsUpdate = !!this.once; this.once = false; } else this.renderer.shadowMap.needsUpdate = (this.fr = (this.fr || 0) + 1) % (way.on && this.slack === 2 ? 1 : this.slack || 2) === 0; } if (this.k < 1) { this.k += dt / 2.4; this.light(this.k >= 1 ? 1 : Math.min(1, dt * 2.4)); } const s = this.sw; for (const i of [0, 2]) { s[i + 1] += (-s[i] * 19 - s[i + 1] * .7) * dt; s[i] = cl(s[i] + s[i + 1] * dt, -.7, .7); } this.lamp.rotation.set(s[0], 0, s[2]); }
 }
