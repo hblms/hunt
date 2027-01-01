@@ -77,6 +77,8 @@ export class Sound {
   /** An empty case that falls on the concrete and jumps twice. */
   brass(when, f, vol) { for (let b = 0, w = when; b < 3; b++) { for (const [h, v] of [[1, 1], [1.47, .5]]) this.tone('sine', f * h * (1 + b * .02), f * h * (1 + b * .02) * .99, .07 - b * .015, vol * v / (b + 1), { when: w, a: .002 }); w += .13 - b * .04; } }
   /** A rocket leaves its tube: a crack, and a hiss that runs away. */
+  /** The pilot who comes to help. */
+  pilot() { this.once('mustang', 1.1); }
   rocket() { if (this.ready('rocket', 1, { rate: .95 + Math.random() * .1, wet: .3 })) return; this.hiss(5200, 420, .1, 1.3); this.hiss(1500, 5200, .28, .8, { type: 'bandpass', q: .8 }); this.hiss(4200, 300, 1.1, .85, { when: .06 }); this.tone('sine', 120, 38, .3, .9); this.tone('triangle', 260, 70, .12, .4); }
   cannon() { if (this.ready('cannon', 1, { rate: .97 + Math.random() * .06, wet: .5 })) return; if (this.once('cannon', 1.7, { wet: .6, room: .8 })) { this.tone('sine', 90, 25, .5, 1); this.hiss(2600, 700, .03, .35, { when: .4, type: 'bandpass', q: 2 }); this.hiss(1500, 500, .04, .4, { when: .56, type: 'bandpass', q: 2 }); this.brass(.95, 1150, .09); return; } this.hiss(6000, 320, .24, 1.7, { wet: .7 }); this.hiss(900, 55, .95, 1.7); this.tone('sine', 98, 25, .6, 1.5); this.tone('square', 700, 300, .03, .08, { when: .42 }); this.tone('square', 420, 640, .03, .08, { when: .55 }); }
   /** An explosion, or with on = 'gun' a gun firing. Near: a crack, the blow and what falls afterwards. Far: late and only a dull thud. */
